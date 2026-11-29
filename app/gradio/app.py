@@ -19,6 +19,7 @@ import gradio as gr
 import numpy as np
 import pandas as pd
 from keras.models import load_model
+from PIL import Image, ImageOps
 from ultralytics import YOLO
 
 sys.path.append("src/cnn")
@@ -33,6 +34,9 @@ CNN_MODELS = Path("models/cnn")
 TEST_RESULTS = CNN_RUNS / "run7_final_test"
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
+LABELS = Path("dataset/labels")
+LABEL_COLOR = (255, 0, 200)              # RGB magenta, the real mushrooms (stands out from amber and the forest)
+LINE_CREAM = (232, 220, 200)             # RGB, the line between the Compare halves
 YOLO_MODEL = Path("models/yolo/best.pt")
 TEST_VIDEOS = Path("dataset/clean/videos")
 OUT_VIDEOS = Path("results/videos")
@@ -77,9 +81,35 @@ def run_yolo(image):
         word = "mushrooms"
     return add_banner(out, f"YOLO: {n} {word}")
 
-def process_photo(image, mode, run_name):
-    if image is None:
+def load_photo(path):
+    return np.array(ImageOps.exif_transpose(Image.open(path)).convert("RGB"))   # phone photos upright
+
+
+def show_label_photo(path, show_labels):
+    """The photo with the real mushrooms (labels) in magenta, only when the box is ticked."""
+    if path is None or not show_labels:
         return None
+    out = load_photo(path)
+    label = LABELS / (Path(path).stem + ".txt")
+    if not label.exists():                                            # uploads and empty photos
+        return add_banner(out, "Labels: no mushrooms")
+
+    lines = label.read_text().splitlines()
+    h, w = out.shape[:2]
+    thick = max(3, w // 300)
+    for line in lines:
+        _, x, y, bw, bh = map(float, line.split())                    # YOLO numbers 0 to 1
+        x1, y1 = int((x - bw / 2) * w), int((y - bh / 2) * h)
+        x2, y2 = int((x + bw / 2) * w), int((y + bh / 2) * h)
+        cv2.rectangle(out, (x1, y1), (x2, y2), LABEL_COLOR, thick)
+    word = "mushroom" if len(lines) == 1 else "mushrooms"
+    return add_banner(out, f"Labels: {len(lines)} {word}")
+
+
+def process_photo(path, mode, run_name):
+    if path is None:
+        return None
+    image = load_photo(path)
 
     if mode == "CNN" and run_name:
         return run_cnn(image, run_name)
@@ -88,7 +118,7 @@ def process_photo(image, mode, run_name):
         return run_yolo(image)
 
     if mode == "Compare" and run_name and yolo is not None:                  # CNN left, YOLO right
-        line = np.full((image.shape[0], 40, 3), (232, 220, 200), "uint8")    # cream line between
+        line = np.full((image.shape[0], 40, 3), LINE_CREAM, "uint8")         # cream line between
         return np.hstack([run_cnn(image, run_name), line, run_yolo(image)])
 
     return image
@@ -100,7 +130,7 @@ def shuffle_photo():
 
 
 def pick_video():
-    videos = list(TEST_VIDEOS.rglob("*.mp4"))
+    videos = list(TEST_VIDEOS.rglob("*_gopro.mp4"))        # GoPro forest clips only, not the indoor drone tests
     return str(random.choice(videos))
 
 
@@ -129,7 +159,9 @@ def process_video(path):
                 encoder.stdin.close(); encoder.wait(); yield str(piece)
             piece = OUT_VIDEOS / f"chunk_{i}.ts"
             encoder = start_chunk(piece, fps)
-        both = cv2.hconcat([cv2.resize(r.orig_img, (1280, 720)), cv2.resize(draw_boxes(r.orig_img, r), (1280, 720))])
+        original = add_banner(cv2.resize(r.orig_img, (1280, 720)), "Original")
+        boxes = add_banner(cv2.resize(draw_boxes(r.orig_img, r), (1280, 720)), "YOLO")
+        both = cv2.hconcat([original, boxes])
         cv2.line(both, (1280, 0), (1280, 720), (200, 220, 232), 6) 
         encoder.stdin.write(both.tobytes())
 
@@ -137,7 +169,7 @@ def process_video(path):
 
 
 def play_test_video():
-    videos = list(TEST_VIDEOS.rglob("*.mp4"))
+    videos = list(TEST_VIDEOS.rglob("*_gopro.mp4"))        # GoPro forest clips only, not the indoor drone tests
     yield from process_video(str(random.choice(videos)))
 
 
@@ -202,20 +234,26 @@ with gr.Blocks(title="Craterellus") as app:
         with gr.Row():
             mode = gr.Radio(["CNN", "YOLO", "Compare"], value="CNN", label="Model")
             run_name = gr.Dropdown(cnn_models(), value=(cnn_models() or [None])[-1], label="CNN run")
+            show_labels = gr.Checkbox(label="Show labels (real mushrooms)", value=False)
             shuffle = gr.Button("Shuffle test photo")
         with gr.Row():
-            photo = gr.Image(label="Photo", height=580)                        # 580 incl. the upload buttons
-            result = gr.Image(label="Result", height=534)                      # same picture size as the left
-        photo.change(process_photo, [photo, mode, run_name], result)
-        mode.change(process_photo, [photo, mode, run_name], result)
-        run_name.change(process_photo, [photo, mode, run_name], result)
+            with gr.Column():
+                with gr.Row():
+                    photo = gr.Image(label="Clean", height=580, type="filepath")    # the path lets us find its label file
+                    labels = gr.Image(label="Labels", height=534)
+            result = gr.Image(label="Result", height=534)
+        inputs = [photo, mode, run_name]
+        photo.change(show_label_photo, [photo, show_labels], labels).then(process_photo, inputs, result)   # labels first, then the slow model
+        mode.change(process_photo, inputs, result)
+        run_name.change(process_photo, inputs, result)
+        show_labels.change(show_label_photo, [photo, show_labels], labels)     # no model run, so it is instant
         shuffle.click(shuffle_photo, None, photo)
 
     with gr.Tab("Video"):
         with gr.Row():
             pick = gr.Button("Load test video")
             upload = gr.Video(label="Or upload your own", height=260, width=400)
-        result_video = gr.Video(label="Original  |  YOLO", streaming=True, autoplay=True)
+        result_video = gr.Video(label="Video", streaming=True, autoplay=True)
         pick.click(play_test_video, None, result_video)
         upload.upload(process_video, upload, result_video)
 
@@ -248,8 +286,6 @@ with gr.Blocks(title="Craterellus") as app:
                      height=420, elem_classes="plot")
             gr.Image(str(TEST_RESULTS / "confusion_matrix_photos.png"), label="Test photos (sliding window)",
                      height=420, elem_classes="plot")
-        gr.Gallery(sorted(str(p) for p in TEST_RESULTS.glob("heatmap_*.jpg")),
-                   label="Heatmaps on test photos", columns=3, height=500)
 
 JADE_BG = "#111c18"        # page background
 JADE_BLOCK = "#16241e"     # boxes
