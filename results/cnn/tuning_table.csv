@@ -1,2 +1,3 @@
-run,what_changed,train_acc,val_acc,gap,val_precision,val_recall,val_f1,epochs,learnings
-run1_baseline,whole photos 224. plain baseline,1.0,0.912,0.088,0.909,1.0,0.952,30,"Overfits (train 1.000 vs val 0.912, val_loss 0.20->0.82); predicts mushroom for 5/7 empty photos."
+run,what_changed,train_acc,val_acc,gap,val_precision,val_recall,val_f1,epochs,learnings,val_bal_acc
+run1_baseline,whole photos 224. plain baseline,0.943,0.877,0.066,0.877,1.0,0.935,30,"Says 'mushroom' for every val photo (0/7 empty right, balanced acc 0.50 = guessing). Train loss 0.46->0.14 while val loss bounces 0.26-0.57: starts overfitting after epoch ~20 and mostly learned the majority class.",0.5
+run2_class_weights,run 1 + class weights,0.731,0.807,-0.076,0.868,0.92,0.893,30,"Stops the 'always mushroom' habit, but now flips between all-empty and all-mushroom (val acc jumps 0.12-0.88); loss stays near 0.69 (= guessing) for ~20 epochs; still 0/7 empty right, balanced 0.46. It cannot tell the classes apart at all: underfitting, not just imbalance. Suspect the input: mushrooms are tiny at 224 px.",0.46
