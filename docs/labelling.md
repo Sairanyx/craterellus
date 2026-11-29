@@ -1,6 +1,6 @@
-# Annotation Guidelines — suppilovahvero
+# Annotation guidelines
 
-Status: Draft — pending pilot annotation.
+Status: Final. Annotation completed on 19 November 2026 (399 images and 1,533 boxes).
 
 ## Target and class ID
 
@@ -15,10 +15,6 @@ background objects do not receive boxes.
 Draw one tight bounding box per identifiable target mushroom.
 Include each mushroom separately when individuals can be distinguished
 in a cluster.
-
-Rules for partially hidden, truncated and uncertain objects
-must be clarified before full annotation.
-
 ## Export
 
 Export YOLO detection TXT labels to dataset/labels/.
@@ -68,8 +64,7 @@ must not be treated as verified negatives without a completed review.
 
 ## Shared dataset split
 
-Eddie and Sasha manage the shared train/validation/test split,
-approximately 70%/15%/15%, before augmentation.
+The shared train/validation/test split is about 70%/15%/15% and is made before augmentation.
 
 Both CNN classification and YOLO detection must use exactly
 the same image membership in each split. Near-duplicates and
@@ -78,8 +73,7 @@ images from the same short photo session must remain together.
 Annotation filenames must preserve their matching image stems
 so labels can follow the assigned split.
 
-Positive and negative image counts per split will be documented
-once the shared split is available.
+Counts per split are in [split.md](split.md).
 
 ## Quality review
 
@@ -147,14 +141,8 @@ filename and file size. This was not a full content-hash comparison.
 
 ### Dataset splitting
 
-The final train/validation/test split has not yet been performed.
-
-Eddie plans to implement splitting based on GPS coordinates and
-capture timestamps. CNN and YOLO should use identical image
-membership in each split.
-
-The annotation files are ready for team handoff. The final dataset
-structure and split generation remain separate tasks.
+Done after this handoff. Photos are grouped by place (GPS) so the same patch never ends up
+in two splits, and CNN and YOLO use the same photos in each split. See [split.md](split.md).
 
 
 ### How to use the annotated dataset
@@ -181,8 +169,7 @@ structure and split generation remain separate tasks.
    Generate model-specific folder structures and YOLO configuration
    files from the final split.
 
-6. Record the final split counts and any exclusions. The split has
-   not yet been generated as part of this annotation handoff.
+6. The final split counts and exclusions are in [split.md](split.md).
 
 The original JPG images are stored in R2 and are not included
 in the Git repository.
