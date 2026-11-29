@@ -40,3 +40,4 @@ runs/
 
 # Secrets
 .env
+kaggle.json

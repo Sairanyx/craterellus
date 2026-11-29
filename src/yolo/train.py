@@ -13,11 +13,12 @@ Examples (run from the repo root):
     uv run src/yolo/train.py --model yolo11m.pt --batch 8     # bigger, on a cloud GPU
     uv run src/yolo/train.py --model yolov5su.pt --name v5s   # the older v5 baseline
 
-Every run writes to results/yolo/<name>/:
+Every run writes to runs/yolo/<name>/ (gitignored — dev runs are throwaway):
   - weights/best.pt      the best model (by val), to upload to R2 models/yolo/
-  - results.png, *.png   training curves and plots (a deliverable)
+  - results.png, *.png   training curves and plots
   - run_info.json        exact settings + versions, for reproducibility
 
+Final test metrics + deliverables come from predict.py (writes to results/yolo/).
 The comparison table for the report is just the val/test rows of several runs.
 """
 
@@ -30,7 +31,7 @@ from pathlib import Path
 
 # Defaults chosen for this task: small camouflaged objects, small dataset.
 DATA = "dataset/yolo/data.yaml"
-PROJECT = "results/yolo"
+PROJECT = "runs/yolo"
 
 
 def git_commit() -> str:
