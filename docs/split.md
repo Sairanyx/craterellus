@@ -1,6 +1,6 @@
 # Split
 
-Photos of the same mushroom patch must never end up in two splits.
+The plit mainly makes sure that photos of the same mushroom patch must never end up in two splits.
 Otherwise the model sees the same spot in train and test and the test score is too good.
 
 ## How

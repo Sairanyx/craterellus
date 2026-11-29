@@ -8,7 +8,7 @@ Needs `dataset/` and `models/` from R2. Works offline except for the font.
 
 | tab | what it shows |
 |---|---|
-| **Photo** | a test photo or your own. **CNN** tints the mushrooms amber, **YOLO** draws amber boxes, **Compare** shows both. **Show labels** puts the real mushrooms in magenta next to it |
+| **Photo** | a test photo or your own. **CNN** tints the mushrooms amber, **YOLO** draws amber boxes, **Compare** shows both. **Show labels** puts the real mushrooms next to it |
 | **Video** | a GoPro clip with YOLO next to the original, streamed in 2 s pieces |
 | **Stream** | opens the live drone window (`app/drone/fly.py`), see [drone.md](drone.md) |
 | **Results** | all CNN runs, their curves and the final test |
@@ -20,4 +20,4 @@ Needs `dataset/` and `models/` from R2. Works offline except for the font.
 - YOLO shows boxes from 50% (`src/yolo/boxes.py`)
 - The CNN is too slow for video so video and the drone use YOLO only
 - Keras runs on PyTorch in the app because TensorFlow and PyTorch together crash on the GPU
-- New YOLO model? Put it in `models/yolo/best.pt` and restart
+- If there's a new YOLO model, put it in `models/yolo/best.pt` and restart
