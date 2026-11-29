@@ -1,6 +1,11 @@
 """
-Run 3.1: same as run 3.0 (448 px, batch 16, class weights), but learning rate 1e-4 instead of 1e-3.
-Run 3.0 died in epoch 1 (dying ReLU), so a smaller learning rate should let it train.
+Run 4: run 3.1 plus regularization against the overfitting seen in run 3.1.
+Augmentation, Dropout, L2 and EarlyStopping with ModelCheckpoint on validation loss.
+
+Result: underfits. Train loss stays near chance level so all scores sit close to 0.5
+and accuracy flips between all-empty and all-mushroom. Best epoch 23 reaches ROC AUC
+around 0.94 but still predicts mushroom for every photo at threshold 0.5.
+Too much regularization at once for whole photos.
 """
 
 
@@ -27,11 +32,11 @@ from nice_printing import section
 # Hyperparameters
 
 SEED = 0         # same randomness every time for starting weights and shuffle order
-SIZE = 448       # photos are shrunk to 224 x 224 , suspecting too small
+SIZE = 448       # same as run 3.1
 BATCH = 16       # 448 px with batch 32 like run 1 and run 2 did not fit in the 6 GB GPU so changed to 16
-LR = 1e-4        # Adam learning rate of 0.001 killed the network on run 3.0 so 10x smaller now
-EPOCHS = 30      # Fixed like run 1
-RUN_NAME = "run3_1_lower_lr"
+LR = 1e-4        # Adam and same as 3.1
+EPOCHS = 60      # upper limit added now and EarlyStopping stops it sooner
+RUN_NAME = "run4_regularization"
 OUT = Path("results/cnn") / RUN_NAME
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -70,6 +75,14 @@ total = n_present + n_absent
 class_weight = {0: total / (2 * n_absent), 1: total / (2 * n_present)}
 print("Class weights:", class_weight)
 
+augment = keras.Sequential([
+    layers.RandomFlip("horizontal_and_vertical"),
+    layers.RandomRotation(0.25),
+    layers.RandomBrightness(0.2),
+    layers.RandomContrast(0.2),
+])
+class_names = train.class_names                # keep these: .map() below drops them
+train = train.map(lambda x, y: (augment(x, training=True), y))
 
 # Model 
 
@@ -91,7 +104,9 @@ model = keras.Sequential([
     layers.MaxPooling2D((2, 2)),
 
     layers.Flatten(),
-    layers.Dense(128, activation="relu"),
+    layers.Dropout(0.5),
+    layers.Dense(128, activation="relu", kernel_regularizer=keras.regularizers.l2(1e-4)),
+    layers.Dropout(0.3),
     layers.Dense(1, activation="sigmoid"),
 ])
 
@@ -109,13 +124,19 @@ with open(OUT / "summary.txt", "w") as f:
 # Train
 
 section("3. Train")
+callbacks = [
+    keras.callbacks.EarlyStopping(monitor="val_loss", patience=8, restore_best_weights=True),
+    keras.callbacks.ModelCheckpoint(OUT / "model.keras", monitor="val_loss", save_best_only=True)
+]
 history = model.fit(train, validation_data=val, epochs=EPOCHS, class_weight=class_weight,
-                    shuffle=False, verbose=2)
-model.save(OUT / "model.keras")
+                    callbacks=callbacks, shuffle=False, verbose=2)
 
 hist_df = pd.DataFrame(history.history)
 hist_df.to_csv(OUT / "history.csv", index_label="epoch")
 (OUT / "epochs.txt").write_text(hist_df.round(4).to_string())     # readable epoch-by-epoch table
+
+best = hist_df["val_loss"].idxmin()                       # the epoch EarlyStopping went back to
+train_acc = hist_df["accuracy"][best]
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
 ax1.plot(hist_df["loss"], label="train")
@@ -142,7 +163,6 @@ y_true = np.concatenate([y.numpy() for _, y in val]).ravel().astype(int)
 y_prob = model.predict(val, verbose=0).ravel()
 y_pred = (y_prob >= 0.5).astype(int)
 
-train_acc = hist_df["accuracy"].iloc[-1]
 val_acc = accuracy_score(y_true, y_pred)
 val_prec = precision_score(y_true, y_pred, zero_division=0)
 val_rec = recall_score(y_true, y_pred, zero_division=0)
@@ -161,7 +181,7 @@ print(f"Val AUC:       {val_auc:.3f}")
 print("Confusion matrix (rows=true [0,1], cols=pred [0,1]):")
 print(cm)
 
-disp = ConfusionMatrixDisplay(cm, display_labels=train.class_names)
+disp = ConfusionMatrixDisplay(cm, display_labels=class_names)
 disp.plot(cmap="Blues", colorbar=False)
 plt.title(f"{RUN_NAME} (val)")
 plt.tight_layout()
@@ -170,7 +190,7 @@ plt.close()
 
 row = {
     "run": RUN_NAME,
-    "what_changed": "run 3.0 + learning rate 1e-4",
+    "what_changed": "run 3.1 + augmentation, dropout, L2, early stopping",
     "train_acc": round(train_acc, 3),
     "val_acc": round(val_acc, 3),
     "gap": round(train_acc - val_acc, 3),
@@ -180,7 +200,7 @@ row = {
     "val_bal_acc": round(val_bal, 3),
     "val_auc": round(val_auc, 3),
     "epochs": len(hist_df),
-    "learnings": "Trains now (train loss 0.77->0.37, val loss 0.62->0.25 at epoch ~18, then rises: first overfitting). At threshold 0.5 still calls all 57 'mushroom' (balanced 0.50), but the empty photos score clearly lower (0.69-0.99 vs mushroom median 0.99): ROC AUC 0.87. It learned a difference; the 0.5 threshold hides it. Next: regularization, since overfitting now shows.",
+    "learnings": "Underfits. Train loss stays near chance level and accuracy flips between all-empty and all-mushroom. Best epoch reaches ROC AUC around 0.94 but still predicts mushroom for every photo at threshold 0.5.",
 }
 
 table_path = Path("results/cnn/tuning_table.csv")
