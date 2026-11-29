@@ -171,7 +171,7 @@ plt.close()
 
 row = {
     "run": RUN_NAME,
-    "what_changed": "run 2 + bigger images (448); batch 16 (32 does not fit in 6 GB)",
+    "what_changed": "run 2 + bigger images 448 with batch 16 because 32 does not fit in 6 GB",
     "train_acc": round(train_acc, 3),
     "val_acc": round(val_acc, 3),
     "gap": round(train_acc - val_acc, 3),

@@ -167,7 +167,7 @@ plt.close()
 
 row = {
     "run": RUN_NAME,
-    "what_changed": "whole photos 224. plain baseline",
+    "what_changed": "plain baseline on whole photos at 224",
     "train_acc": round(train_acc, 3),
     "val_acc": round(val_acc, 3),
     "gap": round(train_acc - val_acc, 3),

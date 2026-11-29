@@ -1,7 +1,7 @@
 # CNN
 
-Custom CNN from scratch: **is there a suppilovahvero in this photo?**
-One change per run, judged on val. Test used once at the end.
+Custom CNNs from scratch: **is there a suppilovahvero mushroom in this photo?**
+In total there are 6 CNNs. One change per run, judged on val. Test used once at the end for the best one, run6.
 
 ## Runs (val)
 
@@ -15,7 +15,7 @@ One change per run, judged on val. Test used once at the end.
 | 5 | **crops around mushrooms** | 0.94 | 0.99 |
 | 6 | + bigger model, BatchNorm, GAP, LR schedule | **0.96** | **0.99** |
 
-Whole photos failed: a mushroom is about 15 px in a 224 px image. Crops fixed it.
+Whole photos failed: a mushroom is about 15 px in a 224 px image. Crops fixed it on run 5.
 Details per run: `results/cnn/tuning_table.csv` and `results/cnn/runN_*/`.
 
 ## Final test (run 6)

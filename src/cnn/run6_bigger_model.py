@@ -207,7 +207,7 @@ plt.close()
 
 row = {
     "run": RUN_NAME,
-    "what_changed": "run 5 + 5 conv blocks, BatchNorm, GlobalAveragePooling, LR schedule",
+    "what_changed": "run 5 + 5 conv blocks + BatchNorm + GlobalAveragePooling + LR schedule",
     "train_acc": round(train_acc, 3),
     "val_acc": round(val_acc, 3),
     "gap": round(train_acc - val_acc, 3),

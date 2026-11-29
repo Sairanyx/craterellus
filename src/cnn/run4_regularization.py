@@ -190,7 +190,7 @@ plt.close()
 
 row = {
     "run": RUN_NAME,
-    "what_changed": "run 3.1 + augmentation, dropout, L2, early stopping",
+    "what_changed": "run 3.1 + augmentation + dropout + L2 + early stopping",
     "train_acc": round(train_acc, 3),
     "val_acc": round(val_acc, 3),
     "gap": round(train_acc - val_acc, 3),
