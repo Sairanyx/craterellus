@@ -11,6 +11,7 @@ Two parts: **building** the models, then **running** them in the demo.
 
 | Part | Status | Doc |
 |---|---|---|
+| Data collection | done, 399 photos (349 with mushrooms and 50 without) | [dataset.md](dataset.md) |
 | Pipelines + storage | done (code still to push to `src/pipeline/`) | |
 | Labelling | done, 399 photos and 1,533 boxes | [labelling.md](labelling.md) |
 | Split | done, 283 / 57 / 57 photos | [split.md](split.md) |
@@ -18,6 +19,15 @@ Two parts: **building** the models, then **running** them in the demo.
 | YOLO | in progress | |
 | Demo app + drone | done | [app.md](app.md), [drone.md](drone.md) |
 | Report + presentation | in progress | |
+
+## Deliverables
+
+| Milestone | What | Status |
+|---|---|---|
+| 1 | Dataset ZIP with split images, YOLO labels, `data.yaml`, description, counts and the CNN folder code | ZIP built from `dataset/yolo/`, link still to make |
+| 2 | CNN code, curves, comparison, test metrics, confusion matrix, best `.keras` | done: repo + `run6_bigger_model.keras` |
+| 3 | YOLO code, model settings, best weights, test metrics, prediction images | in progress |
+| Final | Report and presentation | in progress |
 
 ### 1. Building (development)
 

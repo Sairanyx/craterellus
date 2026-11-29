@@ -64,6 +64,23 @@ plt.tight_layout()
 plt.savefig(OUT / "confusion_matrix_crops.png", dpi=150)
 plt.close()
 
+# Wrong test crops for the error analysis (up to 10 of each)
+
+paths = np.array(test.file_paths)                         # same order as y_true because shuffle=False
+false_pos = np.where((y_pred == 1) & (y_true == 0))[0]    # empty crops called mushroom
+false_neg = np.where((y_pred == 0) & (y_true == 1))[0]    # mushrooms that were missed
+for name, wrong in [("false_positives", false_pos), ("false_negatives", false_neg)]:
+    fig, axes = plt.subplots(2, 5, figsize=(12, 5.5))
+    for ax in axes.ravel():
+        ax.axis("off")
+    for ax, i in zip(axes.ravel(), wrong[:10]):
+        ax.imshow(Image.open(paths[i]))
+        ax.set_title(f"score {y_prob[i]:.2f}")
+    fig.suptitle(f"{name.replace('_', ' ')} on test crops ({len(wrong)} in total)")
+    fig.tight_layout()
+    fig.savefig(OUT / f"{name}_crops.png", dpi=120)
+    plt.close(fig)
+
 # Part 2: whole photos with a sliding window
 
 WINDOWS = [400, 650, 1000]    # window sides in original pixels for small middle and big mushrooms
