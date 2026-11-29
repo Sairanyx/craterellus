@@ -17,6 +17,10 @@ AMBER = np.array([255, 176, 0])
 def cnn_heatmap(model, image):
     """Returns the photo with mushroom windows tinted amber, and the highest window score."""
     photo = Image.fromarray(image)
+    original_size = photo.size
+    scale = 3024 / min(photo.size)                   # same scale as our phone photos, so small uploads work too
+    photo = photo.resize((round(photo.width * scale), round(photo.height * scale)))
+    image = np.array(photo)
     crops = []
     places = []
     for side in WINDOWS:
@@ -38,4 +42,5 @@ def cnn_heatmap(model, image):
     out = image.copy()
     mask = votes >= MIN_VOTES
     out[mask] = (0.6 * image[mask] + 0.4 * AMBER).astype("uint8")
+    out = np.array(Image.fromarray(out).resize(original_size))      # back to the uploaded size
     return out, probs.max()

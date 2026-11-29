@@ -27,6 +27,7 @@ from boxes import CONF, draw_boxes
 
 
 CNN_RUNS = Path("results/cnn")
+CNN_MODELS = Path("models/cnn")
 TEST_RESULTS = CNN_RUNS / "run7_final_test"
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
@@ -38,7 +39,7 @@ CROP_RUNS = ["run5_crops", "run6_bigger_model"]    # trained on crops so they ne
 
 
 def cnn_models():
-    return sorted(p.parent.name for p in CNN_RUNS.glob("*/model.keras"))
+    return sorted(p.stem for p in CNN_MODELS.glob("run*.keras"))
 
 
 cnn_loaded = {}                                    # models already loaded, so each is loaded only once
@@ -46,7 +47,7 @@ cnn_loaded = {}                                    # models already loaded, so e
 
 def run_cnn(image, run_name):
     if run_name not in cnn_loaded:
-        cnn_loaded[run_name] = load_model(CNN_RUNS / run_name / "model.keras", compile=False)   # only predicting
+        cnn_loaded[run_name] = load_model(CNN_MODELS / f"{run_name}.keras", compile=False)   # only predicting
     model = cnn_loaded[run_name]
 
     if run_name in CROP_RUNS:                                     # sliding window + heatmap
