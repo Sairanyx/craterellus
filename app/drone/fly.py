@@ -11,6 +11,7 @@ Make sure you have the controller close by, you are familiar with the controls
 import os
 os.environ["YOLO_OFFLINE"] = "1"    # Tello Wi-Fi has no internet: skip Ultralytics' online check
 
+import sys
 import time
 from pathlib import Path
 
@@ -19,6 +20,9 @@ from ultralytics import YOLO
 
 import controller
 import drone
+
+sys.path.append("src/yolo")
+from boxes import CONF, draw_boxes
 
 MODEL = Path("models/yolo/best.pt")
 
@@ -51,8 +55,8 @@ try:
 
         frame = cv2.cvtColor(drone.get_frame(), cv2.COLOR_RGB2BGR)
         if model is not None:
-            results = model(frame, verbose=False)
-            frame = results[0].plot()
+            results = model(frame, conf=CONF, verbose=False)
+            frame = draw_boxes(frame, results[0])
         cv2.imshow("Tello live", frame)
         cv2.waitKey(1)
 

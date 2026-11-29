@@ -4,8 +4,8 @@ made CNN and YOLO.
 """
 
 import os
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"           # hide TensorFlow's info messages in the terminal
-os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"          # and the oneDNN notice
+os.environ["KERAS_BACKEND"] = "torch"              # run the CNN on PyTorch like YOLO: TensorFlow and PyTorch
+                                                   # bring different CUDA versions and crash in one process
 
 import random
 import subprocess
@@ -14,18 +14,16 @@ from pathlib import Path
 
 import cv2
 import gradio as gr
+import numpy as np
 import pandas as pd
-import tensorflow as tf
 from keras.models import load_model
 from ultralytics import YOLO
 
 sys.path.append("src/cnn")
 from heatmap import THRESHOLD, cnn_heatmap
 
-tf.get_logger().setLevel("ERROR")                  # hide TensorFlow's Python warnings too
-
-for gpu in tf.config.list_physical_devices("GPU"):
-    tf.config.experimental.set_memory_growth(gpu, True)     # TensorFlow only takes the GPU memory it needs so Yolo doesn't crash during demo or gradio usage
+sys.path.append("src/yolo")
+from boxes import CONF, draw_boxes
 
 
 CNN_RUNS = Path("results/cnn")
@@ -47,35 +45,49 @@ cnn_loaded = {}                                    # models already loaded, so e
 
 def run_cnn(image, run_name):
     if run_name not in cnn_loaded:
-        cnn_loaded[run_name] = load_model(CNN_RUNS / run_name / "model.keras")
+        cnn_loaded[run_name] = load_model(CNN_RUNS / run_name / "model.keras", compile=False)   # only predicting
     model = cnn_loaded[run_name]
 
     if run_name in CROP_RUNS:                                     # sliding window + heatmap
         out, score = cnn_heatmap(model, image)
         if score >= THRESHOLD:                                    # no %: the top of ~2400 window scores is almost always 100%
-            return add_banner(out, "Mushroom found")
-        return add_banner(out, "No mushroom")
+            return add_banner(out, "CNN: Mushroom found")
+        return add_banner(out, "CNN: No mushroom")
 
     size = model.input_shape[1]                                   # runs 1 to 4: whole photo
     small = cv2.resize(image, (size, size)).astype("float32")
     prob = float(model.predict(small[None], verbose=0)[0, 0])
     if prob >= 0.5:
-        return add_banner(image, f"Mushroom {prob:.0%}")
-    return add_banner(image, f"No mushroom {1 - prob:.0%}")
+        return add_banner(image, f"CNN: Mushroom {prob:.0%}")
+    return add_banner(image, f"CNN: No mushroom {1 - prob:.0%}")
 
+
+def run_yolo(image):
+    bgr = image[:, :, ::-1].copy()                                          # RGB → BGR for YOLO
+    result = yolo(bgr, imgsz=960, conf=CONF, verbose=False)[0]
+    out = draw_boxes(bgr, result)[:, :, ::-1]                               # back to RGB for Gradio
+    n = len(result.boxes)
+    if n == 1:
+        word = "mushroom"
+    else:
+        word = "mushrooms"
+    return add_banner(out, f"YOLO: {n} {word}")
 
 def process_photo(image, mode, run_name):
     if image is None:
         return None
 
-    if mode == "CNN" and run_name:                                   # CNN heatmap
+    if mode == "CNN" and run_name:
         return run_cnn(image, run_name)
 
     if mode == "YOLO" and yolo is not None:
-        results = yolo(image[:, :, ::-1], imgsz=960, verbose=False)  # turning from RGB → BGR for YOLO
-        return results[0].plot()[:, :, ::-1]
+        return run_yolo(image)
 
-    return image                                          # comparison will be added here ...
+    if mode == "Compare" and run_name and yolo is not None:                  # CNN left, YOLO right
+        line = np.full((image.shape[0], 40, 3), (232, 220, 200), "uint8")    # cream line between
+        return np.hstack([run_cnn(image, run_name), line, run_yolo(image)])
+
+    return image
 
 
 def shuffle_photo():
@@ -105,7 +117,7 @@ def process_video(path):
         old.unlink()
 
     fps = cv2.VideoCapture(path).get(cv2.CAP_PROP_FPS) / 2
-    results = yolo.predict(source=path, stream=True, vid_stride=2, imgsz=960, verbose=False)
+    results = yolo.predict(source=path, stream=True, vid_stride=2, imgsz=960, conf=CONF, verbose=False)
 
     for i, r in enumerate(results):
         if i % int(fps * CHUNK_SECONDS) == 0:                 # every 2 s: start a new piece
@@ -113,7 +125,7 @@ def process_video(path):
                 encoder.stdin.close(); encoder.wait(); yield str(piece)
             piece = OUT_VIDEOS / f"chunk_{i}.ts"
             encoder = start_chunk(piece, fps)
-        both = cv2.hconcat([cv2.resize(r.orig_img, (1280, 720)), cv2.resize(r.plot(), (1280, 720))])
+        both = cv2.hconcat([cv2.resize(r.orig_img, (1280, 720)), cv2.resize(draw_boxes(r.orig_img, r), (1280, 720))])
         cv2.line(both, (1280, 0), (1280, 720), (200, 220, 232), 6) 
         encoder.stdin.write(both.tobytes())
 
