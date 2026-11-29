@@ -3,28 +3,63 @@ Craterellus demo app to show: photo, video and live drone using our custom
 made CNN and YOLO.
 """
 
+import os
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"           # hide TensorFlow's info messages in the terminal
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"          # and the oneDNN notice
+
 import random
 import subprocess
 from pathlib import Path
 
 import cv2
 import gradio as gr
+import pandas as pd
+import tensorflow as tf
+from keras.models import load_model
 from ultralytics import YOLO
 
+tf.get_logger().setLevel("ERROR")                  # hide TensorFlow's Python warnings too
 
+for gpu in tf.config.list_physical_devices("GPU"):
+    tf.config.experimental.set_memory_growth(gpu, True)     # TensorFlow only takes the GPU memory it needs so Yolo doesn't crash during demo or gradio usage
+
+
+CNN_RUNS = Path("results/cnn")
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
-YOLO_MODEL = Path ("models/yolo/best.pt")
-TEST_VIDEOS = Path ("dataset/clean/videos")
+YOLO_MODEL = Path("models/yolo/best.pt")
+TEST_VIDEOS = Path("dataset/clean/videos")
 OUT_VIDEOS = Path("results/videos")
 CHUNK_SECONDS = 2                     
 
-def process_photo(image, mode):
+
+def cnn_models():
+    return sorted(p.parent.name for p in CNN_RUNS.glob("*/model.keras"))
+
+
+cnn_loaded = {}                                    # models already loaded, so each is loaded only once
+
+
+def run_cnn(image, run_name):
+    if run_name not in cnn_loaded:
+        cnn_loaded[run_name] = load_model(CNN_RUNS / run_name / "model.keras")
+    model = cnn_loaded[run_name]
+    size = model.input_shape[1]                                   # 224, or 448 for run 3
+    small = cv2.resize(image, (size, size)).astype("float32")
+    prob = float(model.predict(small[None], verbose=0)[0, 0])
+
+    if prob >= 0.5:
+        return f"Mushroom {prob:.0%}"
+    
+    return f"No mushroom {1 - prob:.0%}"
+
+
+def process_photo(image, mode, run_name):
     if image is None:
         return None
 
-    if mode == "CNN":                                     # CNN heatmap
-        return image
+    if mode == "CNN" and run_name:                                   # CNN heatmap
+        return add_banner(image, run_cnn(image, run_name))
 
     if mode == "YOLO" and yolo is not None:
         results = yolo(image[:, :, ::-1], imgsz=960, verbose=False)  # turning from RGB → BGR for YOLO
@@ -55,8 +90,10 @@ def process_video(path):
     if path is None or yolo is None:
         return
     OUT_VIDEOS.mkdir(parents=True, exist_ok=True)
+
     for old in OUT_VIDEOS.glob("chunk_*.ts"):        # remove the pieces from the last video
         old.unlink()
+
     fps = cv2.VideoCapture(path).get(cv2.CAP_PROP_FPS) / 2
     results = yolo.predict(source=path, stream=True, vid_stride=2, imgsz=960, verbose=False)
 
@@ -83,6 +120,38 @@ def launch_drone():
     return "Drone window opened: fly with the PS5 controller, close the window to stop."
 
 
+def add_banner(image, text):
+    out = image.copy()
+    bar = out.shape[0] // 12                                   # banner = top part of the photo
+    out[:bar] = (out[:bar] * 0.3).astype("uint8")              # darken that strip
+    size = bar / 60                                            # text size (smaller)
+    thick = max(2, bar // 40)
+    (text_w, text_h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, size, thick)
+    x = (out.shape[1] - text_w) // 2                           # centred left-right
+    y = (bar + text_h) // 2                                    # centred top-bottom
+    cv2.putText(out, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, size, (232, 220, 200), thick)
+    return out
+
+
+def results_table():
+    table = pd.read_csv(CNN_RUNS / "tuning_table.csv")
+    table = table.rename(columns={
+        "what_changed": "what changed", "train_acc": "train acc", "val_acc": "val acc",
+        "val_precision": "precision", "val_recall": "recall", "val_f1": "F1",
+        "val_bal_acc": "balanced", "learnings": "what we learned",
+    })
+    for column in table.columns:
+        if table[column].dtype == "float64":
+            table[column] = table[column].map(lambda x: f"{x:.3f}")    # always 3 decimals: 1 → 1.000
+    return table
+
+
+def show_run(run_name):
+    folder = CNN_RUNS / run_name
+
+    return str(folder / "curves.png"), str(folder / "confusion_matrix.png")
+
+
 if YOLO_MODEL.exists():
     yolo = YOLO(YOLO_MODEL)
     print("YOLO loaded:", YOLO_MODEL)
@@ -97,13 +166,16 @@ with gr.Blocks(title="Craterellus") as app:
     with gr.Tab("Photo"):
         with gr.Row():
             mode = gr.Radio(["CNN", "YOLO", "Compare"], value="CNN", label="Model")
+            run_name = gr.Dropdown(cnn_models(), value=(cnn_models() or [None])[-1], label="CNN run")
             shuffle = gr.Button("Shuffle test photo")
         with gr.Row():
-            photo = gr.Image(label="Photo")
-            result = gr.Image(label="Result")
-        photo.change(process_photo, [photo, mode], result)
-        mode.change(process_photo, [photo, mode], result)
+            photo = gr.Image(label="Photo", height=580)                        # 580 incl. the upload buttons
+            result = gr.Image(label="Result", height=534)                      # same picture size as the left
+        photo.change(process_photo, [photo, mode, run_name], result)
+        mode.change(process_photo, [photo, mode, run_name], result)
+        run_name.change(process_photo, [photo, mode, run_name], result)
         shuffle.click(shuffle_photo, None, photo)
+
     with gr.Tab("Video"):
         with gr.Row():
             pick = gr.Button("Load test video")
@@ -117,6 +189,16 @@ with gr.Blocks(title="Craterellus") as app:
         status = gr.Markdown()
         launch.click(launch_drone, None, status)
 
+    with gr.Tab("Results"):
+        gr.Dataframe(results_table(), label="All CNN runs", wrap=True)
+        pick_run = gr.Dropdown(cnn_models(), value=(cnn_models() or [None])[-1], label="Show run")
+        with gr.Row():
+            curves = gr.Image(label="Training curves", height=420, elem_classes="plot")
+            matrix = gr.Image(label="Confusion matrix (validation)", height=420, elem_classes="plot")
+        pick_run.change(show_run, pick_run, [curves, matrix])
+        app.load(show_run, pick_run, [curves, matrix])          # show the picked run as soon as the page opens
+
+
 JADE_BG = "#111c18"        # page background
 JADE_BLOCK = "#16241e"     # boxes
 JADE_BORDER = "#23372b"    # box edges
@@ -128,7 +210,11 @@ CREAM = "#e8dcc8"          # text on brown boxes
 theme = gr.themes.Soft(
     primary_hue="amber",
     font=gr.themes.GoogleFont("Space Grotesk"),
+    font_mono=gr.themes.GoogleFont("Space Grotesk"),        # tables and code in the same font
 ).set(
+    table_even_background_fill_dark=JADE_BLOCK,             # table rows in jade instead of blue
+    table_odd_background_fill_dark=JADE_BG,
+    table_border_color_dark=JADE_BORDER,
     body_background_fill_dark=JADE_BG,
     background_fill_primary_dark=JADE_BG,
     background_fill_secondary_dark=JADE_BLOCK,
@@ -150,6 +236,9 @@ theme = gr.themes.Soft(
     checkbox_label_text_color_selected_dark=CREAM,
 )
 
-css = "#logo svg { height: 90px; width: auto; }"
+css = """
+#logo svg { height: 90px; width: auto; }
+.plot img { padding-top: 44px; }
+"""
 
 app.launch(theme=theme, css=css, favicon_path="assets/logo.svg")
