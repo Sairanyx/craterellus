@@ -1,7 +1,8 @@
 """
-Run 2: same as run 1 + class weights.
-Empty photos count about 7x more because there are about 7x fewer of them.
-Everything else (model, epochs, no regularization) is the same as run 1.
+Run 2: run 1 plus class weights (empty photos weighted about 7x).
+
+Result: worse than run 1. Loss stays at chance level for most of training
+and predictions flip between all-empty and all-mushroom. ROC AUC around 0.5.
 """
 
 
@@ -17,7 +18,7 @@ import numpy as np
 import pandas as pd
 import tensorflow as tf
 from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, balanced_accuracy_score,
-                             confusion_matrix, f1_score, precision_score, recall_score)
+                             confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score)
 from tensorflow import keras
 from tensorflow.keras import layers
 
@@ -115,6 +116,8 @@ model.save(OUT / "model.keras")
 
 hist_df = pd.DataFrame(history.history)
 hist_df.to_csv(OUT / "history.csv", index_label="epoch")
+hist_df.to_csv(OUT / "history.csv", index_label="epoch")
+(OUT / "epochs.txt").write_text(hist_df.round(4).to_string())  
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
 ax1.plot(hist_df["loss"], label="train")
@@ -147,6 +150,7 @@ val_prec = precision_score(y_true, y_pred, zero_division=0)
 val_rec = recall_score(y_true, y_pred, zero_division=0)
 val_f1 = f1_score(y_true, y_pred, zero_division=0)
 val_bal = balanced_accuracy_score(y_true, y_pred)     # average of "mushrooms right" and "empty right"
+val_auc = roc_auc_score(y_true, y_prob)               # threshold-free: does it rank empty photos lower?
 cm = confusion_matrix(y_true, y_pred)
 
 print(f"Train acc:      {train_acc:.3f}")
@@ -155,6 +159,7 @@ print(f"Val precision: {val_prec:.3f}")
 print(f"Val recall:    {val_rec:.3f}")
 print(f"Val F1:        {val_f1:.3f}")
 print(f"Val balanced:  {val_bal:.3f}")
+print(f"Val AUC:       {val_auc:.3f}")
 print("Confusion matrix (rows=true [0,1], cols=pred [0,1]):")
 print(cm)
 
@@ -175,8 +180,9 @@ row = {
     "val_recall": round(val_rec, 3),
     "val_f1": round(val_f1, 3),
     "val_bal_acc": round(val_bal, 3),
+    "val_auc": round(val_auc, 3),
     "epochs": len(hist_df),
-    "learnings": "Stops the 'always mushroom' habit, but now flips between all-empty and all-mushroom (val acc jumps 0.12-0.88); loss stays near 0.69 (= guessing) for ~20 epochs; still 0/7 empty right, balanced 0.46. It cannot tell the classes apart at all: underfitting, not just imbalance. Suspect the input: mushrooms are tiny at 224 px.",
+    "learnings": "Worse than run 1. Loss stays at chance level and predictions flip between all-empty and all-mushroom. ROC AUC around 0.5.",
 }
 
 table_path = Path("results/cnn/tuning_table.csv")
