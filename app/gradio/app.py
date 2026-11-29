@@ -9,6 +9,7 @@ os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"          # and the oneDNN notice
 
 import random
 import subprocess
+import sys
 from pathlib import Path
 
 import cv2
@@ -17,6 +18,9 @@ import pandas as pd
 import tensorflow as tf
 from keras.models import load_model
 from ultralytics import YOLO
+
+sys.path.append("src/cnn")
+from heatmap import THRESHOLD, cnn_heatmap
 
 tf.get_logger().setLevel("ERROR")                  # hide TensorFlow's Python warnings too
 
@@ -30,7 +34,8 @@ TEST_PHOTOS = Path("dataset/yolo/images/test")
 YOLO_MODEL = Path("models/yolo/best.pt")
 TEST_VIDEOS = Path("dataset/clean/videos")
 OUT_VIDEOS = Path("results/videos")
-CHUNK_SECONDS = 2                     
+CHUNK_SECONDS = 2      
+CROP_RUNS = ["run5_crops", "run6_bigger_model"]    # trained on crops so they need the sliding window               
 
 
 def cnn_models():
@@ -44,14 +49,19 @@ def run_cnn(image, run_name):
     if run_name not in cnn_loaded:
         cnn_loaded[run_name] = load_model(CNN_RUNS / run_name / "model.keras")
     model = cnn_loaded[run_name]
-    size = model.input_shape[1]                                   # 224, or 448 for run 3
+
+    if run_name in CROP_RUNS:                                     # sliding window + heatmap
+        out, score = cnn_heatmap(model, image)
+        if score >= THRESHOLD:                                    # no %: the top of ~2400 window scores is almost always 100%
+            return add_banner(out, "Mushroom found")
+        return add_banner(out, "No mushroom")
+
+    size = model.input_shape[1]                                   # runs 1 to 4: whole photo
     small = cv2.resize(image, (size, size)).astype("float32")
     prob = float(model.predict(small[None], verbose=0)[0, 0])
-
     if prob >= 0.5:
-        return f"Mushroom {prob:.0%}"
-    
-    return f"No mushroom {1 - prob:.0%}"
+        return add_banner(image, f"Mushroom {prob:.0%}")
+    return add_banner(image, f"No mushroom {1 - prob:.0%}")
 
 
 def process_photo(image, mode, run_name):
@@ -59,7 +69,7 @@ def process_photo(image, mode, run_name):
         return None
 
     if mode == "CNN" and run_name:                                   # CNN heatmap
-        return add_banner(image, run_cnn(image, run_name))
+        return run_cnn(image, run_name)
 
     if mode == "YOLO" and yolo is not None:
         results = yolo(image[:, :, ::-1], imgsz=960, verbose=False)  # turning from RGB → BGR for YOLO
