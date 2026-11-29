@@ -12,6 +12,7 @@ models/**
 !models/**/
 dataset/yolo/
 dataset/cnn/
+dataset/cnn_crops/
 results/videos/
 *.keras
 !**/.gitkeep
