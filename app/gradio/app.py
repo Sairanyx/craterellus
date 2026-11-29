@@ -27,6 +27,7 @@ from boxes import CONF, draw_boxes
 
 
 CNN_RUNS = Path("results/cnn")
+TEST_RESULTS = CNN_RUNS / "run7_final_test"
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
 YOLO_MODEL = Path("models/yolo/best.pt")
@@ -219,7 +220,24 @@ with gr.Blocks(title="Craterellus") as app:
             matrix = gr.Image(label="Confusion matrix (validation)", height=420, elem_classes="plot")
         pick_run.change(show_run, pick_run, [curves, matrix])
         app.load(show_run, pick_run, [curves, matrix])          # show the picked run as soon as the page opens
-
+        gr.Markdown("### Final test: run 6 on unseen test data")
+        gr.Markdown(
+            "| | test crops | test photos |\n"
+            "|---|---|---|\n"
+            "| accuracy | 0.95 | 0.93 |\n"
+            "| balanced accuracy | 0.93 | 0.96 |\n"
+            "| precision | 0.98 | 1.00 |\n"
+            "| recall | 0.87 | 0.92 |\n"
+            "| F1 | 0.92 | 0.96 |\n"
+            "| ROC AUC | 0.99 | 0.99 |"
+        )
+        with gr.Row():
+            gr.Image(str(TEST_RESULTS / "confusion_matrix_crops.png"), label="Test crops",
+                     height=420, elem_classes="plot")
+            gr.Image(str(TEST_RESULTS / "confusion_matrix_photos.png"), label="Test photos (sliding window)",
+                     height=420, elem_classes="plot")
+        gr.Gallery(sorted(str(p) for p in TEST_RESULTS.glob("heatmap_*.jpg")),
+                   label="Heatmaps on test photos", columns=3, height=500)
 
 JADE_BG = "#111c18"        # page background
 JADE_BLOCK = "#16241e"     # boxes
