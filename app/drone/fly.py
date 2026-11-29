@@ -1,0 +1,72 @@
+"""
+Fly the Tello drone with the PS5 controller and watch the camera
+Finds mushrooms with YOLO if the model is there and otherwise just streams
+
+Run from the repo root with the laptop on the TELLO Wi-Fi
+uv run app/drone/fly.py
+
+Keep the controller close and know the controls (see docs/drone.md) and make sure there is space
+"""
+
+import os
+os.environ["YOLO_OFFLINE"] = "1"    # the Tello Wi-Fi has no internet so skip the Ultralytics online check
+
+import sys
+import time
+from pathlib import Path
+
+import cv2
+from ultralytics import YOLO
+
+import controller
+import drone
+
+sys.path.append("src/yolo")
+from boxes import CONF, draw_boxes
+
+# Load YOLO if the model is there
+
+MODEL = Path("models/yolo/best.pt")
+
+if MODEL.exists():
+    model = YOLO(MODEL)
+    print(f"YOLO lock and loaded!: {MODEL}")
+else:
+    model = None
+    print("YOLO not locked and not loaded, just streaming for now")
+
+# Connect and open a fullscreen window
+
+drone.connect()
+drone.start_video()
+
+cv2.namedWindow("Tello live", cv2.WINDOW_NORMAL)
+cv2.setWindowProperty("Tello live", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+
+
+# Main loop with buttons sticks and camera about 20 times a second
+
+try:
+    while True:
+        presses = controller.new_presses()
+        if controller.OPTION in presses:
+            drone.emergency()
+            break
+        if controller.X in presses:
+            drone.take_off()
+        if controller.O in presses:
+            drone.land()
+
+        drone.move(*controller.movement())            # sticks → side front height turn
+
+        frame = cv2.cvtColor(drone.get_frame(), cv2.COLOR_RGB2BGR)   # OpenCV and YOLO use BGR
+        if model is not None:
+            results = model(frame, conf=CONF, verbose=False)
+            frame = draw_boxes(frame, results[0])
+        cv2.imshow("Tello live", frame)
+        cv2.waitKey(1)                                # lets the window redraw
+
+        time.sleep(0.05)                              # about 20 loops a second
+
+finally:
+    drone.stop()                                      # always land and disconnect even after a crash or Ctrl+C

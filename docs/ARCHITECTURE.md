@@ -7,6 +7,28 @@ Detect **suppilovahvero** (*Craterellus tubaeformis*) on the forest floor:
 
 Two parts: **building** the models, then **running** them in the demo.
 
+## Status
+
+| Part | Status | Doc |
+|---|---|---|
+| Data collection | done, 399 photos (349 with mushrooms and 50 without) | [dataset.md](dataset.md) |
+| Pipelines + storage | done (code still to push to `src/pipeline/`) | |
+| Labelling | done, 399 photos and 1,533 boxes | [labelling.md](labelling.md) |
+| Split | done, 283 / 57 / 57 photos | [split.md](split.md) |
+| CNN | done, final model is run 6 | [cnn.md](cnn.md) |
+| YOLO | in progress | |
+| Demo app + drone | done | [app.md](app.md), [drone.md](drone.md) |
+| Report + presentation | in progress | |
+
+## Deliverables
+
+| Milestone | What | Status |
+|---|---|---|
+| 1 | Dataset ZIP with split images, YOLO labels, `data.yaml`, description, counts and the CNN folder code | done: ZIP (2.3 GB) in a public R2 bucket, link in the submission |
+| 2 | CNN code, curves, comparison, test metrics, confusion matrix, best `.keras` | done: repo + `run6_bigger_model.keras` |
+| 3 | YOLO code, model settings, best weights, test metrics, prediction images | in progress |
+| Final | Report and presentation | in progress |
+
 ### 1. Building (development)
 
 ```mermaid
@@ -30,7 +52,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[Phone photo<br/>live in class] --> C[CNN<br/>mushroom yes/no]
+    A[Phone photo<br/>live in class] --> C[CNN<br/>sliding window + heatmap<br/>photos only]
     B[Test photo] --> C
     A --> Y[YOLO<br/>mushroom yes/no + boxes]
     B --> Y
@@ -48,6 +70,7 @@ flowchart LR
   - `models/`: trained models.
 - **Locally:** `dataset/` and `models/` mirror the bucket (see the README).
 - **Git:** code, labels (`dataset/labels/`), the split (`dataset/split.csv`), results and docs.
+- **In `clean/`:** 349 photos with mushrooms and 50 without. We kept it like this, so the split has only 7 empty photos in val and in test. That is a known limitation (see [split.md](split.md)).
 
 ## Roles
 
@@ -115,14 +138,16 @@ No clue for some of them, these are just suggestions of course.
 
 ## Zoi: labelling + terrarium
 
-**Goal:** every mushroom in `clean/photos/mushroom/` has a correct box, and the terrarium is ready for the demo.
+**Goal:** every photo in `clean/photos/` has a label file with a correct box for each mushroom, and the terrarium is ready for the demo.
 
-**Labelling**
-- One label: `suppilovahvero`.
-- One tight box per mushroom, including half-hidden ones and each mushroom in a cluster.
-- Export in **YOLO format** → `dataset/labels/`, one `.txt` per photo with the same name.
-- `no_mushroom` photos need no boxes.
-- Write the box rules in `docs/labelling.md`, so everyone can read how you did it, or for project showcase more like.
+**Labelling** (suggestions, change what works better for you)
+- **Target:** every mushroom in our photos is a suppilovahvero, so every mushroom gets a box, any visible part (cap, stem, half-hidden). Leaves and cones get no box.
+- **One label** in CVAT: `suppilovahvero` (class 0 in the YOLO files).
+- **Shared work:** the whole group can help. In CVAT the photos can be split into several jobs (e.g. 80 photos each), one per person if you Zoi think it's too much. 
+- **All 399 photos in CVAT**, including `no_mushroom/`: those just get no boxes, and the export then writes an empty `.txt` for them, which the task recommends.
+- **One tight box per mushroom**, including each one in a cluster.
+- **Export YOLO 1.1** → `dataset/labels/`, one `.txt` per photo with the same name.
+- **Short `docs/labelling.md`:** the target definition, how the photos were taken and how the boxes were drawn (it's part of the deliverable).
 
 **Terrarium**
 - 1 m × 1 m, with moss, needles, leaves, cones and bark: forest floor plus look-alikes.
@@ -147,9 +172,11 @@ No clue for some of them, these are just suggestions of course.
 - **Save it as `dataset/split.csv`** (filename → train / val / test), in git. It's loaded into the local SQLite as its own table `split`.
 - **By patch:** photos taken close in time and place go in the same set, so near-identical shots never end up in both train and test. Use time + GPS from `catalog.csv`.
 - **About 70 / 15 / 15**, with mushroom and no_mushroom photos split separately, so every set has both.
-- **Decide:** drone footage as test only, or some of it in training.
+- **Decided:** drone photos are left out (taken indoors). Videos are for the demo only.
+- **Also write:** the number of mushroom / empty photos in each split (part of the deliverable).
+- **CNN folders:** `Target_Absent/` and `Target_Present/` per split, the names the task uses.
 
-**Tools:** `pandas`, `scikit-learn` (`GroupShuffleSplit`).
+**Tools:** `pandas`, `scikit-learn` (DBSCAN for the 3 m patches, `StratifiedGroupKFold` for the split).
 
 ## Eddie: CNN
 
@@ -159,7 +186,7 @@ No clue for some of them, these are just suggestions of course.
   - whole photos
   - grid tiles
   - crops centred on mushrooms, plus empty crops
-  Mushrooms are small, so the crops are expected to work best.
+  Mushrooms are small, so the crops are expected to work best. **Result:** crops won (run 5), whole photos never got past guessing.
 - **Baseline:** no regularization.
 - **Diagnose:** bias or variance, from the train vs val curves.
 - **Regularize:** try the options one at a time and keep what helps:
@@ -170,27 +197,29 @@ No clue for some of them, these are just suggestions of course.
   - learning rate: lower it, or ReduceLROnPlateau
 - **Control:** EarlyStopping + ModelCheckpoint.
 - **Imbalance:** class weights.
-- **Tuning table:** every run (what changed, train / val / test scores, lesson learned), ending with the best combination as the final model.
-- **Test:** accuracy, precision, recall, confusion matrix.
-- **Save:** best `.h5` → R2 `models/cnn/`; curves + table → `results/cnn/`.
+- **Tuning table:** every run (what changed, train / val scores, lesson learned), ending with the best combination as the final model. Test is used once, for the final model only.
+- **Test:** accuracy, precision, recall, F1, confusion matrix, and a few words on the false positives and negatives.
+- **Save:** best `.keras` → R2 `models/cnn/`; curves + table → `results/cnn/`.
 
-**Done when:** the tuning table and test scores are in `results/cnn/` and the `.h5` is in R2.
+**Done when:** the tuning table and test scores are in `results/cnn/` and the `.keras` is in R2.
 
-**Tools:** `keras` (on the PyTorch backend for the GPU), `tensorflow` (data loading), `matplotlib`, `scikit-learn` (metrics).
+**Tools:** `keras` on `tensorflow` for training, `matplotlib`, `scikit-learn` (metrics). The demo app runs the same models with Keras on PyTorch, because TensorFlow and PyTorch crash together on the GPU.
 
 ## Sasha: YOLO
 
-**Goal:** a fine-tuned YOLO that finds and boxes suppilovahvero.
+**Goal:** a fine-tuned YOLO that finds and boxes suppilovahvero. Will give you access to cloud GPU and VM so just remind me.
 
-- **Data:** YOLO folders from `split.csv` + `clean/photos/` + `dataset/labels/`, and `configs/data.yaml`.
-- **Background:** keep the no_mushroom photos as background images.
+- **Data (ready):** `uv run src/split/build_folders.py` builds `dataset/yolo/` (images + labels for train/val/test) and `dataset/yolo/data.yaml`. Train with `data="dataset/yolo/data.yaml"`.
+- **Split:** 283 / 57 / 57 photos, by 3 m spots, the same photos as the CNN. Keep it as it is.
+- **Background:** the empty photos are already in, with empty label files.
 - **Model:** YOLOv5 pretrained on COCO, fine-tuned to 1 class (required).
 - **Try more:** compare in a results table:
   - bigger YOLOv5 sizes: `yolov5su` → `yolov5mu`
   - newer models: YOLOv8, YOLO11
   - My laptop GPU (RTX 4050, 6 GB) fits up to about `m` at image size 960 apparently, so yours can do even better I think.
 - **Image size:** large (e.g. 960), since mushrooms are small.
-- **Test:** mAP50, mAP50-95, precision, recall, confusion matrix, example predictions.
+- **Test:** mAP50, mAP50-95, precision, recall, confusion matrix.
+- **Examples:** good detections and failures (missed mushrooms, wrong boxes), with confidence, plus a small inference script.
 - **Live demo:** the best model runs on the laptop GPU; the Tello only streams the video. Check that it keeps up with the stream.
 - **Save:** `best.pt` → R2 `models/yolo/`; plots + metrics → `results/yolo/`.
 
