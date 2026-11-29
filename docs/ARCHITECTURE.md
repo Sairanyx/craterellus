@@ -24,7 +24,7 @@ Two parts: **building** the models, then **running** them in the demo.
 
 | Milestone | What | Status |
 |---|---|---|
-| 1 | Dataset ZIP with split images, YOLO labels, `data.yaml`, description, counts and the CNN folder code | ZIP built from `dataset/yolo/`, link still to make |
+| 1 | Dataset ZIP with split images, YOLO labels, `data.yaml`, description, counts and the CNN folder code | done: ZIP (2.3 GB) in a public R2 bucket, link in the submission |
 | 2 | CNN code, curves, comparison, test metrics, confusion matrix, best `.keras` | done: repo + `run6_bigger_model.keras` |
 | 3 | YOLO code, model settings, best weights, test metrics, prediction images | in progress |
 | Final | Report and presentation | in progress |
