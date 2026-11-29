@@ -1,10 +1,9 @@
 """
-Run 1: baseline CNN on whole photos at 224 x 224.
-Four conv blocks, Flatten, Dense(128) and a sigmoid output. 30 fixed epochs.
-No dropout, L2, augmentation or class weights.
+Run 1 baseline CNN on whole photos at 224 x 224
+Four conv blocks then Flatten and Dense(128) with 30 fixed epochs and no regularization
 
-Result: predicts mushroom for every validation photo at threshold 0.5.
-ROC AUC around 0.8 shows it still ranks empty photos lower. It overfits after epoch 20.
+Result says mushroom for every photo at threshold 0.5 and overfits after epoch 20
+ROC AUC around 0.8 so it still ranks empty photos a bit lower
 """
 
 
@@ -30,16 +29,16 @@ from nice_printing import section
 # Hyperparameters
 
 SEED = 0         # same randomness every time for starting weights and shuffle order
-SIZE = 224       # photos are shrunk to 224 x 224 , suspecting too small
+SIZE = 224                                              # photos are shrunk to 224 x 224 which may be too small
 BATCH = 32       # photos per training step
 LR = 1e-3        # Adam learning rate of 0.001
-EPOCHS = 30      # fixed rate number of epochs for this run 1 baseline
+EPOCHS = 30                                             # fixed number of epochs with no early stopping
 RUN_NAME = "run1_baseline"
 OUT = Path("results/cnn") / RUN_NAME
 OUT.mkdir(parents=True, exist_ok=True)
 
 
-keras.utils.set_random_seed(SEED)
+keras.utils.set_random_seed(SEED)                       # same start every run so results can be repeated
 
 section("0. Versions")
 print("Python:    ", sys.version.split()[0])
@@ -50,19 +49,19 @@ print("GPUs:      ", tf.config.list_physical_devices("GPU"))
 # Data
 
 section("1. Data")
-train = keras.utils.image_dataset_from_directory(           # using the Target_Absent = 0 and the Target_Present = 1
+train = keras.utils.image_dataset_from_directory(       # folder names become the labels Target_Absent 0 and Target_Present 1
     "dataset/cnn/train",
     label_mode="binary",
     image_size=(SIZE, SIZE),
     batch_size=BATCH, 
-    shuffle=True, seed=SEED,
+    shuffle=True, seed=SEED,                            # new order every epoch but the same in every run
 )
 val = keras.utils.image_dataset_from_directory(
     "dataset/cnn/val",
     label_mode="binary",
     image_size=(SIZE, SIZE),
     batch_size=BATCH,
-    shuffle=False,
+    shuffle=False,                                      # fixed order so the labels line up with the predictions
 )
 
 print("Classes:", train.class_names)
@@ -73,9 +72,9 @@ print("Classes:", train.class_names)
 section("2. Model")
 model = keras.Sequential([
     layers.Input(shape=(SIZE, SIZE, 3)),
-    layers.Rescaling(1.0 / 255),
+    layers.Rescaling(1.0 / 255),                        # pixels from 0 to 255 into 0 to 1
 
-    layers.Conv2D(32, (3, 3), activation="relu"),
+    layers.Conv2D(32, (3, 3), activation="relu"),       # each block finds patterns and pooling halves the size
     layers.MaxPooling2D((2, 2)),
 
     layers.Conv2D(64, (3,3), activation="relu"),
@@ -87,19 +86,19 @@ model = keras.Sequential([
     layers.Conv2D(128, (3, 3), activation="relu"),
     layers.MaxPooling2D((2, 2)),
 
-    layers.Flatten(),
-    layers.Dense(128, activation="relu"),
-    layers.Dense(1, activation="sigmoid"),
+    layers.Flatten(),                                   # all feature maps into one long list
+    layers.Dense(128, activation="relu"),               # combines the patterns
+    layers.Dense(1, activation="sigmoid"),              # one score from 0 to 1 where 1 means mushroom
 ])
 
 model.compile(
     optimizer=keras.optimizers.Adam(learning_rate=LR),
-    loss="binary_crossentropy",
+    loss="binary_crossentropy",                         # the loss for a yes or no question
     metrics=["accuracy"],
 )
 
 model.summary()
-with open(OUT / "summary.txt", "w") as f:
+with open(OUT / "summary.txt", "w") as f:               # the layer table saved to a file
     model.summary(print_fn=lambda line: f.write(line + "\n"))
 
 
@@ -109,10 +108,11 @@ section("3. Train")
 history = model.fit(train, validation_data=val, epochs=EPOCHS)
 model.save(OUT / "model.keras")
 
-hist_df = pd.DataFrame(history.history)
+hist_df = pd.DataFrame(history.history)                 # loss and accuracy of every epoch
 hist_df.to_csv(OUT / "history.csv", index_label="epoch")
-hist_df.to_csv(OUT / "history.csv", index_label="epoch")
-(OUT / "epochs.txt").write_text(hist_df.round(4).to_string())
+(OUT / "epochs.txt").write_text(hist_df.round(4).to_string())   # readable table of every epoch
+
+# Loss and accuracy curves
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
 ax1.plot(hist_df["loss"], label="train")
@@ -135,17 +135,17 @@ plt.close(fig)
 # Validation
 
 section("4. Validation")
-y_true = np.concatenate([y.numpy() for _, y in val]).ravel().astype(int)
-y_prob = model.predict(val, verbose=0).ravel()
-y_pred = (y_prob >= 0.5).astype(int)
+y_true = np.concatenate([y.numpy() for _, y in val]).ravel().astype(int)   # the real labels
+y_prob = model.predict(val, verbose=0).ravel()          # the model scores from 0 to 1
+y_pred = (y_prob >= 0.5).astype(int)                    # 0.5 or more means mushroom
 
-train_acc = hist_df["accuracy"].iloc[-1]
+train_acc = hist_df["accuracy"].iloc[-1]                # last epoch since this run has no early stopping
 val_acc = accuracy_score(y_true, y_pred)
 val_prec = precision_score(y_true, y_pred, zero_division=0)
 val_rec = recall_score(y_true, y_pred, zero_division=0)
 val_f1 = f1_score(y_true, y_pred, zero_division=0)
 val_bal = balanced_accuracy_score(y_true, y_pred)     # average of "mushrooms right" and "empty right"
-val_auc = roc_auc_score(y_true, y_prob)               # threshold-free: does it rank empty photos lower?
+val_auc = roc_auc_score(y_true, y_prob)                 # without a threshold how well it ranks mushrooms above empty photos
 cm = confusion_matrix(y_true, y_pred)
 
 print(f"Train acc:      {train_acc:.3f}")
@@ -158,12 +158,16 @@ print(f"Val AUC:       {val_auc:.3f}")
 print("Confusion matrix (rows=true [0,1], cols=pred [0,1]):")
 print(cm)
 
+# Confusion matrix picture
+
 disp = ConfusionMatrixDisplay(cm, display_labels=train.class_names)
 disp.plot(cmap="Blues", colorbar=False)
 plt.title(f"{RUN_NAME} (val)")
 plt.tight_layout()
 plt.savefig(OUT / "confusion_matrix.png", dpi=150)
 plt.close()
+
+# One row for the tuning table
 
 row = {
     "run": RUN_NAME,
@@ -183,7 +187,7 @@ row = {
 table_path = Path("results/cnn/tuning_table.csv")
 if table_path.exists():
     table = pd.read_csv(table_path)
-    table = table[table["run"] != RUN_NAME]
+    table = table[table["run"] != RUN_NAME]             # drop the old row of this run so a rerun replaces it
     table = pd.concat([table, pd.DataFrame([row])], ignore_index=True)
 else:
     table = pd.DataFrame([row])

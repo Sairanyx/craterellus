@@ -1,22 +1,15 @@
 """
-Run 7: final test of the run 6 model.
-Part 1 tests on the test crops at threshold 0.5 like validation.
-Part 2 slides the model over whole photos. A photo is mushroom if any window
-is above a threshold chosen on the val photos. Then the test photos are scored once.
+Run 7 is the final test of the run 6 model and is done once
+Part 1 scores the test crops at threshold 0.5
+Part 2 slides the model over the whole test photos with a threshold of 0.99 picked on the val photos
 
-Result part 1: on unseen test crops the CNN reaches balanced accuracy 0.93 and ROC AUC 0.99.
-It rarely raises false alarms but misses about 1 in 8 mushrooms.
-
-Result part 2: the threshold chosen on val photos is 0.99 with val balanced accuracy around 0.83.
-On the test photos it finds 46 of 50 mushroom photos with no false alarms on the 7 empty ones.
-Balanced accuracy around 0.96 and ROC AUC around 0.99. The heatmaps mark the right spot
-but at this high threshold smaller mushrooms next to a big one are often missed.
-Only 7 empty photos per split so one photo moves balanced accuracy by about 0.07.
+Result on test crops is balanced accuracy 0.93 with few false alarms and about 1 in 8 mushrooms missed
+Result on test photos is 46 of 50 mushroom photos found and no false alarms on the 7 empty ones
 """
 
 import os
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
-os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"      # hides TensorFlow's info messages
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"     # and the oneDNN notice
 
 import sys
 from pathlib import Path
@@ -37,7 +30,7 @@ MODEL = Path("results/cnn/run6_bigger_model/model.keras")
 OUT = Path("results/cnn/run7_final_test")
 OUT.mkdir(parents=True, exist_ok=True)
 
-model = keras.models.load_model(MODEL)
+model = keras.models.load_model(MODEL)          # run 6 at its best epoch
 
 
 # Part 1: test crops
@@ -48,13 +41,13 @@ test = keras.utils.image_dataset_from_directory(
     label_mode="binary",
     image_size=(224, 224),
     batch_size=32,
-    shuffle=False,
+    shuffle=False,                              # fixed order so the labels line up with the predictions
 )
 class_names = test.class_names
 
-y_true = np.concatenate([y.numpy() for _, y in test]).ravel().astype(int)
-y_prob = model.predict(test, verbose=0).ravel()
-y_pred = (y_prob >= 0.5).astype(int)
+y_true = np.concatenate([y.numpy() for _, y in test]).ravel().astype(int)   # the real labels
+y_prob = model.predict(test, verbose=0).ravel()   # the model scores from 0 to 1
+y_pred = (y_prob >= 0.5).astype(int)            # same 0.5 as validation
 
 print(f"Accuracy:  {accuracy_score(y_true, y_pred):.3f}")
 print(f"Precision: {precision_score(y_true, y_pred):.3f}")
@@ -73,11 +66,11 @@ plt.close()
 
 # Part 2: whole photos with a sliding window
 
-WINDOWS = [400, 650, 1000]    # window sides in original pixels for small, middle and big mushrooms
+WINDOWS = [400, 650, 1000]    # window sides in original pixels for small middle and big mushrooms
 
 
 def photo_windows(image):
-    """Cuts overlapping squares of each size with steps of half a window."""
+    """Cuts overlapping squares of each size with steps of half a window"""
     crops = []
     places = []
     for side in WINDOWS:
@@ -91,20 +84,23 @@ def photo_windows(image):
 
 
 def score_photos(split):
-    """Highest window score for every photo in a split, with the true label."""
+    """Highest window score for every photo in a split and its real label"""
     photos = sorted(Path("dataset/cnn", split).glob("*/*.jpg"))
     labels = []
     scores = []
     for photo in tqdm(photos, desc=split):
         crops, _ = photo_windows(Image.open(photo))
         probs = model.predict(crops, verbose=0).ravel()
-        scores.append(probs.max())
-        labels.append(1 if photo.parent.name == "Target_Present" else 0)
+        scores.append(probs.max())                  # one confident window is enough
+        labels.append(1 if photo.parent.name == "Target_Present" else 0)   # the folder name is the real label
     return np.array(labels), np.array(scores)
 
 
 section("2. Threshold on val photos")
 val_true, val_scores = score_photos("val")
+
+# Try 0.50 to 0.99 and keep the threshold with the best balanced accuracy on val
+
 best_t = 0.5
 best_bal = 0
 for t in np.arange(0.50, 1.00, 0.01):
@@ -117,7 +113,7 @@ print(f"Threshold: {best_t:.2f} (val balanced accuracy {best_bal:.3f})")
 
 section("3. Test photos")
 test_true, test_scores = score_photos("test")
-test_pred = (test_scores >= best_t).astype(int)
+test_pred = (test_scores >= best_t).astype(int)   # the threshold from val used once on test
 
 print(f"Accuracy:  {accuracy_score(test_true, test_pred):.3f}")
 print(f"Precision: {precision_score(test_true, test_pred):.3f}")
@@ -136,14 +132,14 @@ plt.close()
 
 
 section("4. Heatmap examples")
-for photo in sorted(Path("dataset/cnn/test").glob("*/*.jpg"))[::10]:
+for photo in sorted(Path("dataset/cnn/test").glob("*/*.jpg"))[::10]:   # every 10th test photo
     image = Image.open(photo)
     crops, places = photo_windows(image)
     probs = model.predict(crops, verbose=0).ravel()
 
     heat = np.zeros((image.height, image.width))
     for (x, y, side), p in zip(places, probs):
-        if p >= best_t:
+        if p >= best_t:                         # colour the windows above the threshold
             heat[y:y + side, x:x + side] = np.maximum(heat[y:y + side, x:x + side], p)
 
     plt.figure(figsize=(8, 6))
