@@ -4,6 +4,8 @@ made CNN and YOLO.
 """
 
 import os
+os.environ["YOLO_OFFLINE"] = "1"                   # no online checks: the demo may run on the Tello Wi-Fi
+os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"   # same for Gradio
 os.environ["KERAS_BACKEND"] = "torch"              # run the CNN on PyTorch like YOLO: TensorFlow and PyTorch
                                                    # bring different CUDA versions and crash in one process
 
@@ -182,6 +184,15 @@ if YOLO_MODEL.exists():
 else:
     yolo = None
     print("YOLO not loaded, showing clean photo")
+
+# Warm-up: load the final CNN and run both models once so the first click in the demo is fast
+FINAL_CNN = "run6_bigger_model"
+if (CNN_MODELS / f"{FINAL_CNN}.keras").exists():
+    cnn_loaded[FINAL_CNN] = load_model(CNN_MODELS / f"{FINAL_CNN}.keras", compile=False)
+    cnn_loaded[FINAL_CNN].predict(np.zeros((1, 224, 224, 3)), verbose=0)
+if yolo is not None:
+    yolo(np.zeros((960, 960, 3), "uint8"), verbose=False)
+print("Models warmed up")
 
 
 with gr.Blocks(title="Craterellus") as app:
