@@ -1,13 +1,21 @@
 """
-Craterellus demo app to show: photo, video and live drone using our custom
-made CNN and YOLO.
+Craterellus demo app: find suppilovahvero in photos, videos and the live drone
+with our own CNN and YOLO.
+
+Run from the repo root: uv run app/gradio/app.py
+
+Tabs:
+  Photo    CNN heatmap, YOLO boxes or both side by side with the real labels next to the photo
+  Video    a GoPro clip streamed with YOLO boxes next to the original
+  Stream   opens the live Tello drone window (app/drone/fly.py)
+  Results  the CNN runs and the final test
 """
 
 import os
-os.environ["YOLO_OFFLINE"] = "1"                   # no online checks: the demo may run on the Tello Wi-Fi
+os.environ["YOLO_OFFLINE"] = "1"                   # no online checks so the demo/gradio may run on the Tello Wi-Fi
 os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"   # same for Gradio
-os.environ["KERAS_BACKEND"] = "torch"              # run the CNN on PyTorch like YOLO: TensorFlow and PyTorch
-                                                   # bring different CUDA versions and crash in one process
+os.environ["KERAS_BACKEND"] = "torch"              # runs the CNN on PyTorch like YOLO: TensorFlow and PyTorch
+                                                   # if different CUDA versions are used then it crashes in one process
 
 import random
 import subprocess
@@ -29,40 +37,47 @@ sys.path.append("src/yolo")
 from boxes import CONF, draw_boxes
 
 
-CNN_RUNS = Path("results/cnn")
-CNN_MODELS = Path("models/cnn")
+# Settings
+
+CNN_RUNS = Path("results/cnn")                     # curves, confusion matrices and the tuning table
+CNN_MODELS = Path("models/cnn")                    # one .keras file per run
 TEST_RESULTS = CNN_RUNS / "run7_final_test"
+YOLO_MODEL = Path("models/yolo/best.pt")
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
 LABELS = Path("dataset/labels")
-LABEL_COLOR = (255, 0, 200)              # RGB magenta, the real mushrooms (stands out from amber and the forest)
-LINE_CREAM = (232, 220, 200)             # RGB, the line between the Compare halves
-YOLO_MODEL = Path("models/yolo/best.pt")
 TEST_VIDEOS = Path("dataset/clean/videos")
-OUT_VIDEOS = Path("results/videos")
-CHUNK_SECONDS = 2      
-CROP_RUNS = ["run5_crops", "run6_bigger_model"]    # trained on crops so they need the sliding window               
+OUT_VIDEOS = Path("results/videos")                # video pieces while streaming (gitignored)
+CHUNK_SECONDS = 2                                  # length of each streamed video piece
+CROP_RUNS = ["run5_crops", "run6_bigger_model"]    # trained on crops so they need the sliding window
+FINAL_CNN = "run6_bigger_model"
+LABEL_COLOR = (255, 0, 200)                        # RGB magenta for the real mushrooms
+LINE_CREAM = (232, 220, 200)                       # RGB, the line between the Compare halves
 
+
+# Models
 
 def cnn_models():
+    """Names of all CNN runs in models/cnn, for the dropdowns."""
     return sorted(p.stem for p in CNN_MODELS.glob("run*.keras"))
 
 
-cnn_loaded = {}                                    # models already loaded, so each is loaded only once
+cnn_loaded = {}                                    # models already loaded so each is loaded only once
 
 
 def run_cnn(image, run_name):
+    """Runs one CNN on a photo and returns the photo with a banner (and the heatmap for crop runs)."""
     if run_name not in cnn_loaded:
         cnn_loaded[run_name] = load_model(CNN_MODELS / f"{run_name}.keras", compile=False)   # only predicting
     model = cnn_loaded[run_name]
 
-    if run_name in CROP_RUNS:                                     # sliding window + heatmap
+    if run_name in CROP_RUNS:                                     # runs 5 and 6: sliding window + heatmap
         out, score = cnn_heatmap(model, image)
         if score >= THRESHOLD:                                    # no %: the top of ~2400 window scores is almost always 100%
             return add_banner(out, "CNN: Mushroom found")
         return add_banner(out, "CNN: No mushroom")
 
-    size = model.input_shape[1]                                   # runs 1 to 4: whole photo
+    size = model.input_shape[1]                                   # runs 1 to 4: the whole photo shrunk
     small = cv2.resize(image, (size, size)).astype("float32")
     prob = float(model.predict(small[None], verbose=0)[0, 0])
     if prob >= 0.5:
@@ -71,9 +86,10 @@ def run_cnn(image, run_name):
 
 
 def run_yolo(image):
-    bgr = image[:, :, ::-1].copy()                                          # RGB → BGR for YOLO
+    """Runs YOLO on a photo and returns it with amber boxes and the number found."""
+    bgr = image[:, :, ::-1].copy()                                # RGB to BGR for YOLO
     result = yolo(bgr, imgsz=960, conf=CONF, verbose=False)[0]
-    out = draw_boxes(bgr, result)[:, :, ::-1]                               # back to RGB for Gradio
+    out = draw_boxes(bgr, result)[:, :, ::-1]                     # back to RGB for Gradio
     n = len(result.boxes)
     if n == 1:
         word = "mushroom"
@@ -81,24 +97,28 @@ def run_yolo(image):
         word = "mushrooms"
     return add_banner(out, f"YOLO: {n} {word}")
 
+
+# Photo tab
+
 def load_photo(path):
-    return np.array(ImageOps.exif_transpose(Image.open(path)).convert("RGB"))   # phone photos upright
+    """Opens a photo as an RGB array, turned upright like the phone shows it as we took pictures with our phones."""
+    return np.array(ImageOps.exif_transpose(Image.open(path)).convert("RGB"))
 
 
 def show_label_photo(path, show_labels):
-    """The photo with the real mushrooms (labels) in magenta, only when the box is ticked."""
+    """The photo with the real mushrooms (labels), only when the box is ticked."""
     if path is None or not show_labels:
         return None
     out = load_photo(path)
     label = LABELS / (Path(path).stem + ".txt")
-    if not label.exists():                                            # uploads and empty photos
+    if not label.exists():                                        # uploads and empty photos
         return add_banner(out, "Labels: no mushrooms")
 
     lines = label.read_text().splitlines()
     h, w = out.shape[:2]
-    thick = max(3, w // 300)
+    thick = max(3, w // 300)                                      # line width follows the photo size
     for line in lines:
-        _, x, y, bw, bh = map(float, line.split())                    # YOLO numbers 0 to 1
+        _, x, y, bw, bh = map(float, line.split())                # YOLO numbers 0 to 1
         x1, y1 = int((x - bw / 2) * w), int((y - bh / 2) * h)
         x2, y2 = int((x + bw / 2) * w), int((y + bh / 2) * h)
         cv2.rectangle(out, (x1, y1), (x2, y2), LABEL_COLOR, thick)
@@ -107,6 +127,7 @@ def show_label_photo(path, show_labels):
 
 
 def process_photo(path, mode, run_name):
+    """Runs the chosen mode on the photo: CNN, YOLO or both side by side."""
     if path is None:
         return None
     image = load_photo(path)
@@ -117,24 +138,43 @@ def process_photo(path, mode, run_name):
     if mode == "YOLO" and yolo is not None:
         return run_yolo(image)
 
-    if mode == "Compare" and run_name and yolo is not None:                  # CNN left, YOLO right
-        line = np.full((image.shape[0], 40, 3), LINE_CREAM, "uint8")         # cream line between
+    if mode == "Compare" and run_name and yolo is not None:       # CNN left, YOLO right
+        line = np.full((image.shape[0], 40, 3), LINE_CREAM, "uint8")
         return np.hstack([run_cnn(image, run_name), line, run_yolo(image)])
 
     return image
 
 
 def shuffle_photo():
+    """A random test photo, never seen in training."""
     photos = list(TEST_PHOTOS.glob("*.jpg"))
     return str(random.choice(photos))
 
 
+def add_banner(image, text):
+    """Darkens a strip at the top of the image and writes the text centred in it."""
+    out = image.copy()
+    bar = out.shape[0] // 12                                      # banner height = 1/12 of the image
+    out[:bar] = (out[:bar] * 0.3).astype("uint8")                 # darken that strip
+    size = bar / 60                                               # text size follows the banner
+    thick = max(2, bar // 40)
+    (text_w, text_h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, size, thick)
+    x = (out.shape[1] - text_w) // 2                              # centred left-right
+    y = (bar + text_h) // 2                                       # centred top-bottom
+    cv2.putText(out, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, size, (232, 220, 200), thick)
+    return out
+
+
+# Video tab
+
 def pick_video():
-    videos = list(TEST_VIDEOS.rglob("*_gopro.mp4"))        # GoPro forest clips only, not the indoor drone tests
+    """A random GoPro forest clip."""
+    videos = list(TEST_VIDEOS.rglob("*_gopro.mp4"))
     return str(random.choice(videos))
 
 
 def start_chunk(path, fps):
+    """Starts ffmpeg to turn the frames we send it into one small video piece."""
     return subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error",
          "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "2560x720", "-r", str(fps), "-i", "-",
@@ -143,18 +183,19 @@ def start_chunk(path, fps):
 
 
 def process_video(path):
+    """Runs YOLO on every 2nd frame and streams original | YOLO side by side in 2 s pieces."""
     if path is None or yolo is None:
         return
     OUT_VIDEOS.mkdir(parents=True, exist_ok=True)
 
-    for old in OUT_VIDEOS.glob("chunk_*.ts"):        # remove the pieces from the last video
+    for old in OUT_VIDEOS.glob("chunk_*.ts"):                     # remove the pieces from the last video
         old.unlink()
 
-    fps = cv2.VideoCapture(path).get(cv2.CAP_PROP_FPS) / 2
+    fps = cv2.VideoCapture(path).get(cv2.CAP_PROP_FPS) / 2        # half the frames, so half the fps
     results = yolo.predict(source=path, stream=True, vid_stride=2, imgsz=960, conf=CONF, verbose=False)
 
     for i, r in enumerate(results):
-        if i % int(fps * CHUNK_SECONDS) == 0:                 # every 2 s: start a new piece
+        if i % int(fps * CHUNK_SECONDS) == 0:                     # every 2 s: start a new piece
             if i > 0:
                 encoder.stdin.close(); encoder.wait(); yield str(piece)
             piece = OUT_VIDEOS / f"chunk_{i}.ts"
@@ -162,36 +203,29 @@ def process_video(path):
         original = add_banner(cv2.resize(r.orig_img, (1280, 720)), "Original")
         boxes = add_banner(cv2.resize(draw_boxes(r.orig_img, r), (1280, 720)), "YOLO")
         both = cv2.hconcat([original, boxes])
-        cv2.line(both, (1280, 0), (1280, 720), (200, 220, 232), 6) 
+        cv2.line(both, (1280, 0), (1280, 720), (200, 220, 232), 6)   # cream line between (BGR)
         encoder.stdin.write(both.tobytes())
 
-    encoder.stdin.close(); encoder.wait(); yield str(piece)   # the last piece
+    encoder.stdin.close(); encoder.wait(); yield str(piece)       # the last piece
 
 
 def play_test_video():
-    videos = list(TEST_VIDEOS.rglob("*_gopro.mp4"))        # GoPro forest clips only, not the indoor drone tests
-    yield from process_video(str(random.choice(videos)))
+    """Streams a random GoPro test clip."""
+    yield from process_video(pick_video())
 
+
+# Stream tab
 
 def launch_drone():
-    subprocess.Popen(["uv", "run", "app/drone/fly.py"])     # opens the live drone window
+    """Opens the live drone window in its own process (it needs the Tello Wi-Fi)."""
+    subprocess.Popen(["uv", "run", "app/drone/fly.py"])
     return "Drone window opened: fly with the PS5 controller, close the window to stop."
 
 
-def add_banner(image, text):
-    out = image.copy()
-    bar = out.shape[0] // 12                                   # banner = top part of the photo
-    out[:bar] = (out[:bar] * 0.3).astype("uint8")              # darken that strip
-    size = bar / 60                                            # text size (smaller)
-    thick = max(2, bar // 40)
-    (text_w, text_h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, size, thick)
-    x = (out.shape[1] - text_w) // 2                           # centred left-right
-    y = (bar + text_h) // 2                                    # centred top-bottom
-    cv2.putText(out, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, size, (232, 220, 200), thick)
-    return out
-
+# Results tab
 
 def results_table():
+    """The tuning table with readable column names and 3 decimals."""
     table = pd.read_csv(CNN_RUNS / "tuning_table.csv")
     table = table.rename(columns={
         "what_changed": "what changed", "train_acc": "train acc", "val_acc": "val acc",
@@ -205,10 +239,12 @@ def results_table():
 
 
 def show_run(run_name):
+    """Training curves and validation confusion matrix of one run."""
     folder = CNN_RUNS / run_name
-
     return str(folder / "curves.png"), str(folder / "confusion_matrix.png")
 
+
+# Load the models once at start
 
 if YOLO_MODEL.exists():
     yolo = YOLO(YOLO_MODEL)
@@ -218,7 +254,6 @@ else:
     print("YOLO not loaded, showing clean photo")
 
 # Warm-up: load the final CNN and run both models once so the first click in the demo is fast
-FINAL_CNN = "run6_bigger_model"
 if (CNN_MODELS / f"{FINAL_CNN}.keras").exists():
     cnn_loaded[FINAL_CNN] = load_model(CNN_MODELS / f"{FINAL_CNN}.keras", compile=False)
     cnn_loaded[FINAL_CNN].predict(np.zeros((1, 224, 224, 3)), verbose=0)
@@ -226,6 +261,8 @@ if yolo is not None:
     yolo(np.zeros((960, 960, 3), "uint8"), verbose=False)
 print("Models warmed up")
 
+
+# Layout
 
 with gr.Blocks(title="Craterellus") as app:
     gr.HTML(LOGO, elem_id="logo")
@@ -270,8 +307,9 @@ with gr.Blocks(title="Craterellus") as app:
             matrix = gr.Image(label="Confusion matrix (validation)", height=420, elem_classes="plot")
         pick_run.change(show_run, pick_run, [curves, matrix])
         app.load(show_run, pick_run, [curves, matrix])          # show the picked run as soon as the page opens
+
         gr.Markdown("### Final test: run 6 on unseen test data")
-        gr.Markdown(
+        gr.Markdown(                                            # numbers from src/cnn/run7_final_test.py
             "| | test crops | test photos |\n"
             "|---|---|---|\n"
             "| accuracy | 0.95 | 0.93 |\n"
@@ -286,6 +324,9 @@ with gr.Blocks(title="Craterellus") as app:
                      height=420, elem_classes="plot")
             gr.Image(str(TEST_RESULTS / "confusion_matrix_photos.png"), label="Test photos (sliding window)",
                      height=420, elem_classes="plot")
+
+
+# Theme: jade and brown like the logo
 
 JADE_BG = "#111c18"        # page background
 JADE_BLOCK = "#16241e"     # boxes
