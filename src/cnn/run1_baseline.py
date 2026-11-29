@@ -5,28 +5,40 @@ No dropout, no L2, no augmentation and no class weights.
 Saves model, training curves, confusion matrix, and tuning table row.
 """
 
+"""
+Results of this: The curves show obvious overfitting.
+From epoch 20 and on, train loss drops to 0 and accuracy to 100%,
+while val loss shoots up (0.2 to 1.2). For the first 12 epochs,
+val accuracy stays unchanged at 0.877. That's exactly 50 / 57,
+meaning it said "mushroom" to every photo. It hadn't learned anything yet,
+just the majority class.
+"""
+
+
+import os
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"      # hides TensorFlow's info messages
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"     # and the oneDNN notice
 
 import sys
+from pathlib import Path
 
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import tensorflow as tf
+from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, balanced_accuracy_score,
+                             confusion_matrix, f1_score, precision_score, recall_score)
 from tensorflow import keras
 from tensorflow.keras import layers
 
 sys.path.append("src/split")
 from nice_printing import section
 
-from pathlib import Path
-
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
-
 # Hyperparameters
 
 SEED = 0         # same randomness every time for starting weights and shuffle order
 SIZE = 224       # photos are shrunk to 224 x 224 , suspecting too small
-BATCH = 24       # photos per training step
+BATCH = 32       # photos per training step
 LR = 1e-3        # Adam learning rate of 0.001
 EPOCHS = 30      # fixed rate number of epochs for this run 1 baseline
 RUN_NAME = "run1_baseline"
@@ -137,6 +149,7 @@ val_acc = accuracy_score(y_true, y_pred)
 val_prec = precision_score(y_true, y_pred, zero_division=0)
 val_rec = recall_score(y_true, y_pred, zero_division=0)
 val_f1 = f1_score(y_true, y_pred, zero_division=0)
+val_bal = balanced_accuracy_score(y_true, y_pred)     # average of "mushrooms right" and "empty right"
 cm = confusion_matrix(y_true, y_pred)
 
 print(f"Train acc:      {train_acc:.3f}")
@@ -144,6 +157,7 @@ print(f"Val acc:       {val_acc:.3f}")
 print(f"Val precision: {val_prec:.3f}")
 print(f"Val recall:    {val_rec:.3f}")
 print(f"Val F1:        {val_f1:.3f}")
+print(f"Val balanced:  {val_bal:.3f}")
 print("Confusion matrix (rows=true [0,1], cols=pred [0,1]):")
 print(cm)
 
@@ -163,8 +177,9 @@ row = {
     "val_precision": round(val_prec, 3),
     "val_recall": round(val_rec, 3),
     "val_f1": round(val_f1, 3),
+    "val_bal_acc": round(val_bal, 3),
     "epochs": len(hist_df),
-    "learnings": "Overfits (train 1.000 vs val 0.912, val_loss 0.20->0.82); predicts mushroom for 5/7 empty photos.",
+    "learnings": "Says 'mushroom' for every val photo (0/7 empty right, balanced acc 0.50 = guessing). Train loss 0.46->0.14 while val loss bounces 0.26-0.57: starts overfitting after epoch ~20 and mostly learned the majority class.",
 }
 
 table_path = Path("results/cnn/tuning_table.csv")
