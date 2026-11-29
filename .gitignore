@@ -10,6 +10,11 @@ models/**
 !dataset/raw/**/
 !dataset/clean/**/
 !models/**/
+dataset/yolo/
+dataset/cnn/
+dataset/cnn_crops/
+results/videos/
+*.keras
 !**/.gitkeep
 
 # Big files anywhere else

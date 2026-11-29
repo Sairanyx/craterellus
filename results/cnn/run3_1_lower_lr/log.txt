@@ -1,0 +1,124 @@
+
+0. Versions
+----------------------------------------
+Python:     3.12.14
+TensorFlow: 2.21.0
+GPUs:       [PhysicalDevice(name='/physical_device:GPU:0', device_type='GPU')]
+
+1. Data
+----------------------------------------
+Found 283 files belonging to 2 classes.
+Found 57 files belonging to 2 classes.
+Classes: ['Target_Absent', 'Target_Present']
+Class weights: {0: 4.161764705882353, 1: 0.5682730923694779}
+
+2. Model
+----------------------------------------
+Model: "sequential"
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Layer (type)                    ┃ Output Shape           ┃       Param # ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ rescaling (Rescaling)           │ (None, 448, 448, 3)    │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d (Conv2D)                 │ (None, 446, 446, 32)   │           896 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ max_pooling2d (MaxPooling2D)    │ (None, 223, 223, 32)   │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_1 (Conv2D)               │ (None, 221, 221, 64)   │        18,496 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ max_pooling2d_1 (MaxPooling2D)  │ (None, 110, 110, 64)   │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_2 (Conv2D)               │ (None, 108, 108, 128)  │        73,856 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ max_pooling2d_2 (MaxPooling2D)  │ (None, 54, 54, 128)    │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ conv2d_3 (Conv2D)               │ (None, 52, 52, 128)    │       147,584 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ max_pooling2d_3 (MaxPooling2D)  │ (None, 26, 26, 128)    │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ flatten (Flatten)               │ (None, 86528)          │             0 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense (Dense)                   │ (None, 128)            │    11,075,712 │
+├─────────────────────────────────┼────────────────────────┼───────────────┤
+│ dense_1 (Dense)                 │ (None, 1)              │           129 │
+└─────────────────────────────────┴────────────────────────┴───────────────┘
+ Total params: 11,316,673 (43.17 MB)
+ Trainable params: 11,316,673 (43.17 MB)
+ Non-trainable params: 0 (0.00 B)
+
+3. Train
+----------------------------------------
+Epoch 1/30
+18/18 - 30s - 2s/step - accuracy: 0.7244 - loss: 0.7671 - val_accuracy: 0.8772 - val_loss: 0.6236
+Epoch 2/30
+18/18 - 3s - 163ms/step - accuracy: 0.8834 - loss: 0.6988 - val_accuracy: 0.8772 - val_loss: 0.6560
+Epoch 3/30
+18/18 - 3s - 164ms/step - accuracy: 0.8799 - loss: 0.6938 - val_accuracy: 0.8772 - val_loss: 0.6777
+Epoch 4/30
+18/18 - 3s - 167ms/step - accuracy: 0.8799 - loss: 0.6891 - val_accuracy: 0.8772 - val_loss: 0.6390
+Epoch 5/30
+18/18 - 3s - 164ms/step - accuracy: 0.8799 - loss: 0.6831 - val_accuracy: 0.8772 - val_loss: 0.5875
+Epoch 6/30
+18/18 - 3s - 166ms/step - accuracy: 0.8940 - loss: 0.6714 - val_accuracy: 0.8772 - val_loss: 0.5454
+Epoch 7/30
+18/18 - 3s - 167ms/step - accuracy: 0.8551 - loss: 0.6426 - val_accuracy: 0.8772 - val_loss: 0.3555
+Epoch 8/30
+18/18 - 3s - 167ms/step - accuracy: 0.8905 - loss: 0.6674 - val_accuracy: 0.8772 - val_loss: 0.4588
+Epoch 9/30
+18/18 - 3s - 166ms/step - accuracy: 0.9081 - loss: 0.6526 - val_accuracy: 0.8772 - val_loss: 0.4088
+Epoch 10/30
+18/18 - 3s - 169ms/step - accuracy: 0.8834 - loss: 0.6317 - val_accuracy: 0.8772 - val_loss: 0.3787
+Epoch 11/30
+18/18 - 3s - 169ms/step - accuracy: 0.8869 - loss: 0.5878 - val_accuracy: 0.9123 - val_loss: 0.4565
+Epoch 12/30
+18/18 - 3s - 169ms/step - accuracy: 0.8940 - loss: 0.5900 - val_accuracy: 0.8947 - val_loss: 0.4683
+Epoch 13/30
+18/18 - 3s - 168ms/step - accuracy: 0.9011 - loss: 0.5928 - val_accuracy: 0.8772 - val_loss: 0.2966
+Epoch 14/30
+18/18 - 3s - 169ms/step - accuracy: 0.8799 - loss: 0.5813 - val_accuracy: 0.8596 - val_loss: 0.4384
+Epoch 15/30
+18/18 - 3s - 167ms/step - accuracy: 0.9152 - loss: 0.5328 - val_accuracy: 0.8772 - val_loss: 0.2565
+Epoch 16/30
+18/18 - 3s - 168ms/step - accuracy: 0.8834 - loss: 0.5389 - val_accuracy: 0.8772 - val_loss: 0.2614
+Epoch 17/30
+18/18 - 3s - 171ms/step - accuracy: 0.9152 - loss: 0.5231 - val_accuracy: 0.8772 - val_loss: 0.2864
+Epoch 18/30
+18/18 - 3s - 171ms/step - accuracy: 0.8693 - loss: 0.5732 - val_accuracy: 0.8772 - val_loss: 0.2698
+Epoch 19/30
+18/18 - 3s - 170ms/step - accuracy: 0.9364 - loss: 0.4891 - val_accuracy: 0.8772 - val_loss: 0.2528
+Epoch 20/30
+18/18 - 3s - 169ms/step - accuracy: 0.9329 - loss: 0.4534 - val_accuracy: 0.8772 - val_loss: 0.2806
+Epoch 21/30
+18/18 - 3s - 175ms/step - accuracy: 0.9399 - loss: 0.4457 - val_accuracy: 0.8772 - val_loss: 0.2565
+Epoch 22/30
+18/18 - 3s - 176ms/step - accuracy: 0.9399 - loss: 0.4459 - val_accuracy: 0.8772 - val_loss: 0.2657
+Epoch 23/30
+18/18 - 3s - 172ms/step - accuracy: 0.9541 - loss: 0.4110 - val_accuracy: 0.8772 - val_loss: 0.2579
+Epoch 24/30
+18/18 - 3s - 168ms/step - accuracy: 0.9753 - loss: 0.4025 - val_accuracy: 0.8772 - val_loss: 0.3251
+Epoch 25/30
+18/18 - 3s - 168ms/step - accuracy: 0.9399 - loss: 0.4770 - val_accuracy: 0.8772 - val_loss: 0.2838
+Epoch 26/30
+18/18 - 3s - 167ms/step - accuracy: 0.9364 - loss: 0.4113 - val_accuracy: 0.8772 - val_loss: 0.2683
+Epoch 27/30
+18/18 - 3s - 169ms/step - accuracy: 0.9611 - loss: 0.4041 - val_accuracy: 0.8772 - val_loss: 0.2791
+Epoch 28/30
+18/18 - 3s - 168ms/step - accuracy: 0.9576 - loss: 0.3985 - val_accuracy: 0.8772 - val_loss: 0.2777
+Epoch 29/30
+18/18 - 3s - 171ms/step - accuracy: 0.9611 - loss: 0.3788 - val_accuracy: 0.8772 - val_loss: 0.3090
+Epoch 30/30
+18/18 - 3s - 171ms/step - accuracy: 0.9753 - loss: 0.3708 - val_accuracy: 0.8772 - val_loss: 0.3062
+
+4. Validation
+----------------------------------------
+Train acc:      0.975
+Val acc:       0.877
+Val precision: 0.877
+Val recall:    1.000
+Val F1:        0.935
+Val balanced:  0.500
+Confusion matrix (rows=true [0,1], cols=pred [0,1]):
+[[ 0  7]
+ [ 0 50]]
+
+Saved: results/cnn/run3_1_lower_lr
