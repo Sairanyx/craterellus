@@ -1,6 +1,6 @@
 # Demo app
 
-`uv run app/gradio/app.py` then open http://127.0.0.1:7860
+`uv run app/gradio/app.py` then open http://127.0.0.1:7870
 
 Needs `dataset/` and `models/` from R2. Works offline except for the font.
 

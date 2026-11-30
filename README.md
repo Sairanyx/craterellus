@@ -92,7 +92,7 @@ Always from the repo root, after downloading `clean/` and `models/` from R2.
 uv run src/split/build_folders.py        # train / val / test folders for YOLO and CNN from dataset/split.csv
 uv run src/cnn/make_crops.py             # crops around the mushrooms for CNN runs 5 and 6
 uv run src/cnn/run6_bigger_model.py      # train a CNN (any runN_*.py)
-uv run app/gradio/app.py                 # the demo app at http://127.0.0.1:7860
+uv run app/gradio/app.py                 # the demo app at http://127.0.0.1:7870
 uv run app/drone/fly.py                  # the drone alone (laptop on the TELLO Wi-Fi)
 ```
 

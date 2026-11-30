@@ -22,11 +22,12 @@ import controller
 import drone
 
 sys.path.append("src/yolo")
-from boxes import CONF, draw_boxes
+from boxes import draw_boxes
 
 # Load YOLO if the model is there
 
 MODEL = Path("models/yolo/best.pt")
+CONF = 0.8                          # stricter than the app (0.5) because indoor things look like mushrooms
 
 if MODEL.exists():
     model = YOLO(MODEL)
@@ -40,8 +41,7 @@ else:
 drone.connect()
 drone.start_video()
 
-cv2.namedWindow("Tello live", cv2.WINDOW_NORMAL)
-cv2.setWindowProperty("Tello live", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+cv2.namedWindow("Tello live", cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL | cv2.WINDOW_FREERATIO)   # no toolbar and the video fills the 4:3 window from the Hyprland rule
 
 
 # Main loop with buttons sticks and camera about 20 times a second
@@ -61,7 +61,7 @@ try:
 
         frame = cv2.cvtColor(drone.get_frame(), cv2.COLOR_RGB2BGR)   # OpenCV and YOLO use BGR
         if model is not None:
-            results = model(frame, conf=CONF, verbose=False)
+            results = model(frame, imgsz=960, conf=CONF, verbose=False)   # same size YOLO was trained on
             frame = draw_boxes(frame, results[0])
         cv2.imshow("Tello live", frame)
         cv2.waitKey(1)                                # lets the window redraw

@@ -370,4 +370,5 @@ css = """
 .plot img { padding-top: 44px; }
 """
 
-app.launch(theme=theme, css=css, favicon_path="assets/logo.svg")
+app.launch(theme=theme, css=css, favicon_path="assets/logo.png",
+           server_port=7870)                # own port so the browser never shows another Gradio app's icon
