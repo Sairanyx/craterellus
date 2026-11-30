@@ -13,6 +13,8 @@ models/**
 dataset/yolo/
 dataset/cnn/
 dataset/cnn_crops/
+dataset/drone_extra/
+dataset/yolo_drone/
 results/videos/
 *.keras
 !**/.gitkeep
