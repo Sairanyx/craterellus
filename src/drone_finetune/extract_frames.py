@@ -23,7 +23,7 @@ from boxes import draw_boxes
 
 OUT = Path("dataset/drone_extra")
 MODEL = Path("models/yolo/best.pt")
-EVERY = 0.5             # seconds between two saved frames
+EVERY = 1.0             # seconds between two saved frames
 LONG_SIDE = 960         # frames are shrunk so the long side is 960 like the drone
 AUTO_CONF = 0.5         # boxes the model is at least 50% sure of become labels with --auto
 

@@ -32,7 +32,7 @@ model.train(
     exist_ok=True,
 )
 
-best = Path("runs/drone/finetune/weights/best.pt")
+best = Path(model.trainer.save_dir) / "weights" / "best.pt"   # where Ultralytics really saved it
 shutil.copy(best, OUT)
 print(f"Saved {OUT}")
 
