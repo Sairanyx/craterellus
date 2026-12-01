@@ -17,9 +17,7 @@ from ultralytics import YOLO
 sys.path.append("src/yolo")
 from boxes import draw_boxes
 
-MODEL = Path("models/yolo/best_drone.pt")          # the copy taught the demo room (src/drone_finetune)
-if not MODEL.exists():
-    MODEL = Path("models/yolo/best.pt")             # otherwise the normal model
+MODEL = Path("models/yolo/best_drone.pt")          # the room model from src/drone_finetune (run run_all.py to make it)
 CONF = 0.7                          # stricter for the webcam test
 
 model = YOLO(MODEL)
