@@ -26,10 +26,8 @@ from boxes import draw_boxes
 
 # Load YOLO if the model is there
 
-MODEL = Path("models/yolo/best_drone.pt")          # the copy taught the demo room (src/drone_finetune)
-if not MODEL.exists():
-    MODEL = Path("models/yolo/best.pt")             # otherwise the normal model
-CONF = 0.8                          # stricter than the app (0.5) because indoor things look like mushrooms
+MODEL = Path("models/yolo/best.pt")                 # Sasha's model (the room model is on the drone_finetune branch)
+CONF = 0.7                          # stricter than the app (0.5) because indoor things look like mushrooms
 
 if MODEL.exists():
     model = YOLO(MODEL)
