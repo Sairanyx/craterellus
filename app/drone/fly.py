@@ -29,7 +29,7 @@ from boxes import draw_boxes
 MODEL = Path("models/yolo/best_drone.pt")          # the copy taught the demo room (src/drone_finetune)
 if not MODEL.exists():
     MODEL = Path("models/yolo/best.pt")             # otherwise the normal model
-CONF = 0.8                          # stricter than the app (0.5) because indoor things look like mushrooms
+CONF = 0.6                          # same as the app
 
 if MODEL.exists():
     model = YOLO(MODEL)
