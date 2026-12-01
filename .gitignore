@@ -42,3 +42,6 @@ runs/
 .env
 kaggle.json
 results/yolo/test_eval/predictions/
+
+# Print sheets for drone tests
+report/presentation/print_*
