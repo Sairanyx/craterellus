@@ -42,7 +42,7 @@ from boxes import CONF, draw_boxes
 CNN_RUNS = Path("results/cnn")                     # curves, confusion matrices and the tuning table
 CNN_MODELS = Path("models/cnn")                    # one .keras file per run
 TEST_RESULTS = CNN_RUNS / "run7_final_test"
-YOLO_MODEL = Path("models/yolo/best_drone.pt")      # the room model on this branch (best.pt on development)
+YOLO_MODEL = Path("models/yolo/best.pt")             # Sasha's model
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
 LABELS = Path("dataset/labels")

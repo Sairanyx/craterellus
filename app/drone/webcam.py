@@ -17,8 +17,8 @@ from ultralytics import YOLO
 sys.path.append("src/yolo")
 from boxes import draw_boxes
 
-MODEL = Path("models/yolo/best_drone.pt")          # the room model from src/drone_finetune (run run_all.py to make it)
-CONF = 0.7                          # stricter for the webcam test
+MODEL = Path("models/yolo/best.pt")                 # Sasha's model (the room model ignored real mushrooms in the room)
+CONF = 0.7                          # keeps the mushrooms (0.74 and 0.86) and drops look-alikes like the monitor (0.63)
 
 model = YOLO(MODEL)
 camera = cv2.VideoCapture(0)        # the first webcam
