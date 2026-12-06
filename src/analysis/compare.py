@@ -228,7 +228,7 @@ def comparison_table():
         ("Decision settings",
          f"{cnn.threshold:.2f} on validation-selected photo scores",
          f"{yolo.image_export_confidence:.2f} for the separate annotated image export"),
-        ("Demo settings", "0.99 for presence, denser sliding windows", "0.50 in Gradio, 0.70 for drone/webcam"),
+        ("Demo settings", "0.99 for presence, denser sliding windows", "0.50 in Gradio, 0.70 for the drone"),
         ("Project use", "Screen photos for target presence", "Point to individual targets in photos and video"),
     ]
     pd.DataFrame(rows, columns=["dimension", "cnn", "yolo"]).to_csv(
