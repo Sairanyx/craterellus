@@ -4,7 +4,7 @@
 
 ## 1. Objective and scope
 
-The project uses a custom CNN to screen photos for suppilovahvero (*Craterellus tubaeformis*) and a fine-tuned YOLO detector to locate individual mushrooms. This analysis uses the team's saved training histories, test results, annotations, and prediction examples to explain where each approach is useful and what the evidence supports. Eddie developed the CNN, Sasha trained and evaluated YOLO, Zoi contributed the verified annotations, and Benjamin handled preprocessing and storage. Eddie and Sasha shared responsibility for the split. [Team responsibilities](../docs/ARCHITECTURE.md)
+The project uses a custom CNN to screen photos for suppilovahvero (*Craterellus tubaeformis*) and a fine-tuned YOLO detector to locate individual mushrooms. This analysis uses the team's saved training histories, test results, annotations, and prediction examples to explain where each approach is useful and what the evidence supports. Eddie developed the CNN, Sasha trained and evaluated YOLO, Zoi contributed the verified annotations, and Benjamin handled preprocessing and storage. Eddie and Sasha shared responsibility for the split.
 
 To regenerate the derived CSVs and figures from the repository root with the existing environment, run:
 
