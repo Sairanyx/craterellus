@@ -3,126 +3,95 @@
   <img src="assets/name_mushroom.svg" height="90" alt="Craterellus">
 </p>
 
-A drone that finds **suppilovahvero** (*Craterellus tubaeformis*) on the forest floor, without trampling it.
+**Craterellus** is a deep-learning project that finds **suppilovahvero** (*Craterellus tubaeformis*, the winter chanterelle) in forest photos.
 
-**What we build:**
-- **CNN:** says whether a photo has a mushroom.
-- **YOLO:** says whether there's a mushroom, and draws a box around each one.
-- **Demo:** a Gradio app runs both models on photos and video, and YOLO runs live on a Ryze Tello flying over a 1 m × 1 m terrarium.
+Today mushrooms are counted by people walking through the forest, which is slow and tramples the moss, the plants and the mushrooms themselves. The long-term idea is a drone that does the first survey from the air instead so the forest floor and its flora and fauna are left alone.
 
-How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Each part has its own doc in [docs/](docs/).
+The mushroom is small and brown and looks like the dead leaves around it, which makes it hard to spot even for a person. We took and labelled our own forest photos, trained two models to find it, and ran them on photos, on video and on a small drone's live camera as a first step.
 
-## Setup
+![A test photo with its real labels, the CNN heatmap and the YOLO boxes](docs/images/hero.jpg)
+<p align="center"><i>A test photo the models never saw: the real mushrooms, where the CNN looks and the boxes YOLO draws</i></p>
+
+## What it does
+
+- **CNN, our own model in Keras:** is there a mushroom in this photo? A sliding window shows where.
+- **YOLO11s, fine-tuned:** draws a box around every mushroom, fast enough for live video.
+- **Demo:** a Gradio app for photos and video and a Tello drone flown with a PS5 controller that runs YOLO on its live camera.
+
+```mermaid
+flowchart LR
+    A[399 forest photos] --> B[Pipeline<br/>clean + catalog]
+    B --> C[1,533 boxes<br/>labelled by hand]
+    C --> D[Split by spot<br/>283 / 57 / 57]
+    D --> E[CNN<br/>our own, Keras]
+    D --> F[YOLO11s<br/>fine-tuned]
+    E --> G[Gradio app]
+    F --> G
+    F --> H[Tello drone<br/>live]
+```
+
+## Results (test set)
+
+| | CNN (run 6) | YOLO11s |
+|---|---|---|
+| answers | mushroom or not | a box per mushroom |
+| test | 46 of 50 mushroom photos found, no false alarms on empty photos | precision 0.74, recall 0.65, mAP@0.5 0.72 |
+| speed | about 7 s per photo | 0.07 s per photo |
+
+## The hard part: tiny mushrooms
+
+The median mushroom covers **0.3%** of the photo. Shrunk to 224 px, a whole photo leaves the CNN almost nothing to see, so it never got past guessing. Training on crops around the mushrooms fixed it.
+
+![Whole photo vs a crop at 224 px](docs/images/whole_vs_crop.jpg)
+
+![Validation score per CNN run](docs/images/runs_bar.jpg)
+
+## YOLO: a box per mushroom
+
+YOLO11s, pretrained on everyday objects, was fine-tuned on our boxes at 960 px so the small mushrooms keep enough detail. It is about 100 times faster than the CNN, which is why it runs live on the drone.
+
+![YOLO boxes on test photos](docs/images/yolo_found.jpg)
+
+## A fair test
+
+The split keeps photos from the same spot together, so near-identical shots never end up in both train and test.
+
+![Train, val and test photos on the map](docs/images/split_map.jpg)
+
+## Run it
 
 ```bash
 git clone https://github.com/Sairanyx/craterellus.git
 cd craterellus
-uv sync                    # install packages (Python 3.12)
-cp .env.example .env       # then paste in the R2 keys (sent privately)
-```
-- **New package:** `uv add <name>`, then commit `pyproject.toml` and `uv.lock`.
+uv sync                                  # Python 3.12
+cp .env.example .env                     # R2 keys, then download the data (docs/storage.md)
 
-## Data
-
-Photos, videos and trained models are in **Cloudflare R2**, not in git.
-**R2 object storage** is Cloudflare's online storage for big files: a shared drive that scripts can read from and write to with one command.
-
-### The `craterellus` bucket
-```
-craterellus/
-├── raw/                    originals as taken (locked: can't be changed or deleted)
-│   ├── photos_<name>/      one folder per phone
-│   ├── photos_drone/
-│   ├── videos_drone/
-│   ├── videos_mushrooms/
-│   └── videos_no_mushrooms/
-├── clean/                  pipeline output, what everyone works from
-│   ├── photos/
-│   │   ├── mushroom/
-│   │   └── no_mushroom/
-│   ├── videos/
-│   │   ├── mushroom/
-│   │   └── no_mushroom/
-│   └── catalog.csv         one row per file: source, time, GPS, label
-└── models/                 trained models
-    ├── cnn/                run1_baseline.keras … run6_bigger_model.keras (final = run 6)
-    └── yolo/               best.pt
-```
-- **Labels** (YOLO `.txt` boxes) are small, so they live in **git**, in `dataset/labels/`. See [docs/labelling.md](docs/labelling.md).
-- **Empty folders** hold a 0-byte `.keep` file, because R2 can't have empty folders, so we can delete these once we have some data there in clean and models folders.
-
-### Connect (once)
-Install rclone first (Ubuntu):
-```bash
-sudo -v ; curl https://rclone.org/install.sh | sudo bash
-rclone version          # needs 1.59 or newer for Cloudflare
-```
-
-Then:
-```bash
-set -a; source .env; set +a
-rclone config create r2 s3 provider=Cloudflare \
-  access_key_id="$R2_ACCESS_KEY_ID" secret_access_key="$R2_SECRET_ACCESS_KEY" \
-  endpoint="$R2_ENDPOINT" acl=private no_check_bucket=true
-rclone lsf r2:craterellus       # should list raw/ clean/ models/
-```
-
-### Download and upload
-The local `dataset/` and `models/` folders mirror the bucket.
-- **Run from the repo root** (`Craterellus/`), so files land in the right place.
-- **`rclone copy FROM TO`:** paths starting with `r2:` are the bucket, the rest are on your local.
-  - `r2:... dataset/...` downloads.
-  - `dataset/... r2:...` uploads.
-
-```bash
-rclone copy r2:craterellus/clean  dataset/clean --exclude ".keep" -P   # photos + videos
-rclone copy r2:craterellus/models models        --exclude ".keep" -P   # trained models
-rclone copy r2:craterellus/raw    dataset/raw   -P                     # originals (only needed for the pipeline)
-
-rclone copy dataset/clean r2:craterellus/clean --exclude ".gitkeep" -P   # upload
-```
-- **Always `copy`, never `sync` or `delete`:** `sync` deletes files that aren't on your side.
-- **Don't overwrite:** new files get new names.
-
-## Run
-
-Always from the repo root, after downloading `clean/` and `models/` from R2.
-
-```bash
-uv run src/split/build_folders.py        # train / val / test folders for YOLO and CNN from dataset/split.csv
-uv run src/cnn/make_crops.py             # crops around the mushrooms for CNN runs 5 and 6
-uv run src/cnn/run6_bigger_model.py      # train a CNN (any runN_*.py)
-uv run app/gradio/app.py                 # the demo app at http://127.0.0.1:7860
+uv run src/split/build_folders.py        # train / val / test folders
+uv run app/gradio/app.py                 # demo app at http://127.0.0.1:7870
 uv run app/drone/fly.py                  # the drone alone (laptop on the TELLO Wi-Fi)
 ```
+
+## Docs
+
+| doc | what |
+|---|---|
+| [dataset.md](docs/dataset.md) | the photos and how they were taken |
+| [storage.md](docs/storage.md) | R2 bucket, download and upload |
+| [labelling.md](docs/labelling.md) | how the boxes were drawn |
+| [split.md](docs/split.md) | the leak-free split |
+| [cnn.md](docs/cnn.md) | CNN runs, test and errors |
+| [yolo.md](docs/yolo.md) | YOLO training and test |
+| [app.md](docs/app.md) | the Gradio demo |
+| [drone.md](docs/drone.md) | flying the Tello |
 
 ## Repo
 
 ```
-craterellus/
-├── src/
-│   ├── pipeline/      photo, video and live pipelines + catalog
-│   ├── labels/        label checks
-│   ├── split/         leak-free split and the train / val / test folders
-│   ├── cnn/           CNN runs 1 to 7, crops, sliding-window heatmap
-│   └── yolo/          YOLO training, box drawing
-├── app/
-│   ├── gradio/        demo app: photo, video, drone, results
-│   └── drone/         Tello + PS5 controller
-├── dataset/
-│   ├── raw/           ← from R2 (not in git)
-│   ├── clean/         ← from R2 (not in git)
-│   ├── labels/        YOLO .txt boxes (in git)
-│   ├── split.csv      which photo is in train, val or test (in git)
-│   └── yolo/ cnn/ cnn_crops/   made by the scripts above (not in git)
-├── models/            ← from R2: cnn/, yolo/ (not in git)
-├── results/           curves, tables, confusion matrices
-├── report/            report + presentation
-└── docs/              one doc per part
+src/        pipeline, labels, split, cnn, yolo
+app/        gradio demo and drone
+dataset/    labels and split.csv in git, photos from R2
+models/     from R2
+results/    curves, tables, confusion matrices
+report/     report
+docs/       one doc per part
 ```
-
-## Branches
-
-- `main`: finished work, changed only through a PR.
-- `development`: features are merged here.
-- `feature/*`: one branch per part.
