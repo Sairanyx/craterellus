@@ -6,5 +6,5 @@ Aggregation,Highest window score,Confidence-ranked predictions with overlap supp
 Localization,Window heatmap for visual guidance,Coordinates and confidence for each returned box
 Native test results,92.98% accuracy; 96.00% balanced accuracy; 100.00% photo precision; 92.00% photo recall,72.21% mAP@50; 48.56% mAP@50–95; 73.52% box precision; 65.40% box recall
 Decision settings,0.99 on validation-selected photo scores,0.25 for the separate annotated image export
-Demo settings,"0.99 for presence, denser sliding windows","0.50 in Gradio, 0.70 for drone/webcam"
+Demo settings,"0.99 for presence, denser sliding windows","0.50 in Gradio, 0.70 for the drone"
 Project use,Screen photos for target presence,Point to individual targets in photos and video
