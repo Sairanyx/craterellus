@@ -1,5 +1,6 @@
 """Rebuild report tables and figures from tracked experimental artifacts."""
 
+import json
 import re
 from pathlib import Path
 
@@ -183,8 +184,29 @@ def cnn_test_analysis():
     pd.DataFrame(records).to_csv(OUTPUT / "cnn_test_metrics.csv", index=False, float_format="%.6f")
 
 
+def yolo_analysis():
+    # Keep one row per evaluation so saved variant exports can use the same schema.
+    source = RESULTS / "yolo" / "test_eval" / "test_metrics.json"
+    evaluation = json.loads(source.read_text())
+    metrics = evaluation["metrics"]
+    if evaluation["split"] != "test" or any(not 0 <= value <= 1 for value in metrics.values()):
+        raise ValueError(f"Unexpected detector test metrics in {source}")
+    record = {
+        "variant": "YOLO11s",  # Named by src/yolo/predict.py; JSON identifies the checkpoint path.
+        "unit": "box", "split": evaluation["split"], "checkpoint": evaluation["model"],
+        "input_size_px": evaluation["imgsz"], "gpu": evaluation["gpu"],
+        "image_export_confidence": evaluation["conf_for_images"],
+        "precision": metrics["precision"], "recall": metrics["recall"],
+        "map50": metrics["mAP50"], "map50_95": metrics["mAP50_95"],
+        "map_gap_percentage_points": 100 * (metrics["mAP50"] - metrics["mAP50_95"]),
+        "source": source.relative_to(ROOT).as_posix(),
+    }
+    pd.DataFrame([record]).to_csv(OUTPUT / "yolo_test_metrics.csv", index=False, float_format="%.6f")
+
+
 if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     dataset_analysis()
     cnn_analysis()
     cnn_test_analysis()
+    yolo_analysis()

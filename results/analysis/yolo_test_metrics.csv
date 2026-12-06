@@ -1,0 +1,2 @@
+variant,unit,split,checkpoint,input_size_px,gpu,image_export_confidence,precision,recall,map50,map50_95,map_gap_percentage_points,source
+YOLO11s,box,test,models/yolo/best.pt,960,NVIDIA GeForce GTX 1650,0.250000,0.735200,0.654000,0.722100,0.485600,23.650000,results/yolo/test_eval/test_metrics.json
