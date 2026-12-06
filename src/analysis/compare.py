@@ -312,6 +312,45 @@ def final_performance_figures():
     save_figure(fig, "cnn_vs_yolo.png")
 
 
+def detection_example_figure():
+    montage_dir = RESULTS / "yolo" / "test_eval"
+    fig, axes = plt.subplots(1, 2, figsize=(12, 6), layout="constrained")
+    fig.suptitle("One detection can flag a photo and still miss nearby mushrooms",
+                 fontsize=21, weight="bold")
+    for ax, suffix, title in zip(axes, ["labels", "pred"], ["Ground truth", "YOLO predictions"], strict=True):
+        ax.imshow(plt.imread(montage_dir / f"val_batch0_{suffix}.jpg"))
+        # Photo 20261025_114413_eddie.jpg is in row 4, column 2 of both montages.
+        # Frame the forest image inside the tile, keeping the original overlays.
+        ax.set(xlim=(487, 953), ylim=(1854, 1507))
+        ax.set_title(title, fontsize=18, weight="bold")
+        ax.axis("off")
+    axes[0].annotate("Nearby annotated\nmushrooms", xy=(746, 1702), xytext=(538, 1575),
+                     color="white", fontsize=13, weight="bold",
+                     bbox={"facecolor": SLIDE_COLORS[3], "edgecolor": "none", "pad": 6},
+                     arrowprops={"arrowstyle": "->", "color": "white", "lw": 2})
+    axes[1].annotate("One visible detection", xy=(770, 1707), xytext=(528, 1798),
+                     color="white", fontsize=13, weight="bold",
+                     bbox={"facecolor": SLIDE_COLORS[3], "edgecolor": "none", "pad": 6},
+                     arrowprops={"arrowstyle": "->", "color": "white", "lw": 2})
+    fig.supxlabel("Held-out photo 20261025_114413_eddie.jpg · original test montage overlays", fontsize=13)
+    save_figure(fig, "detection_failure_example.png")
+
+
+def yolo_standard_figure():
+    # Published 80-class COCO model specifications at 640 px, independent of this project.
+    # https://docs.ultralytics.com/models/yolo11/#performance-metrics
+    variants = ["YOLO11n", "YOLO11s", "YOLO11m"]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.7), layout="constrained")
+    fig.suptitle("Standard YOLO11 variants scale in size and compute", fontsize=23, weight="bold")
+    colors = [SLIDE_COLORS[0], SLIDE_COLORS[1], SLIDE_COLORS[0]]
+    slide_bars(axes[0], variants, [2.6, 9.4, 20.1], colors, 26, "{:.1f}M")
+    slide_bars(axes[1], variants, [6.5, 21.6, 68.1], colors, 86, "{:.1f}B")
+    axes[0].set_title("Parameters", fontsize=17, loc="left")
+    axes[1].set_title("FLOPs per image", fontsize=17, loc="left")
+    fig.supxlabel("Ultralytics standard COCO models at 640 px · reference specifications only", fontsize=14)
+    save_figure(fig, "yolo_standard_architecture.png")
+
+
 if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     dataset_analysis()
@@ -321,3 +360,5 @@ if __name__ == "__main__":
     comparison_table()
     cnn_architecture_figure()
     final_performance_figures()
+    detection_example_figure()
+    yolo_standard_figure()
