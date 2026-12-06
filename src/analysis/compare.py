@@ -422,7 +422,7 @@ def yolo_variant_figures(summary, histories):
     slide_bars(axes[1], labels, summary["standard_coco_parameters_m"], colors, 26, "{:.1f}M")
     axes[0].set_title("Mushroom validation · peak mAP@50–95", fontsize=16, loc="left")
     axes[1].set_title("Published COCO model · parameter count", fontsize=16, loc="left")
-    fig.supxlabel("AP averages box overlap thresholds from 0.50 to 0.95. "
+    fig.supxlabel("mAP@50–95 averages AP across IoU thresholds from 0.50 to 0.95. "
                     "Parameter counts are for standard models.", fontsize=13)
     save_figure(fig, "yolo_variant_comparison.png")
 
