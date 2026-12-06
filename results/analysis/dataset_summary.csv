@@ -1,0 +1,5 @@
+split,photos,positive,negative,single_instance,multiple_instances,boxes,boxes_under_1pct,patches,largest_patch_photos,always_positive_accuracy
+train,283,249,34,65,184,1071,865,29,77,0.879859
+val,57,50,7,15,35,225,184,10,36,0.877193
+test,57,50,7,13,37,237,212,9,36,0.877193
+all,399,349,50,93,256,1533,1261,48,77,0.874687

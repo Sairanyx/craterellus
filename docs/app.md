@@ -1,6 +1,6 @@
 # Demo app
 
-`uv run app/gradio/app.py` then open http://127.0.0.1:7860
+`uv run app/gradio/app.py` then open http://127.0.0.1:7870
 
 Needs `dataset/` and `models/` from R2. Works offline except for the font.
 
@@ -17,7 +17,7 @@ Needs `dataset/` and `models/` from R2. Works offline except for the font.
 
 - CNN runs 1 to 4 look at the whole photo. Runs 5 and 6 slide over it in windows (`src/cnn/heatmap.py`), about 4 to 6 s per photo
 - The CNN banner says only "Mushroom found" because the best window almost always scores 100%
-- YOLO shows boxes from 50% (`src/yolo/boxes.py`)
+- YOLO (YOLO11s) shows boxes from 50% in the app and from 70% on the drone
 - The CNN is too slow for video so video and the drone use YOLO only
 - Keras runs on PyTorch in the app because TensorFlow and PyTorch together crash on the GPU
 - If there's a new YOLO model, put it in `models/yolo/best.pt` and restart
