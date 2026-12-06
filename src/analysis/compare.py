@@ -10,6 +10,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import pandas as pd
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "dataset"
@@ -237,6 +238,7 @@ def comparison_table():
 
 
 SLIDE_COLORS = ("#315a82", "#147d78", "#bc642e", "#173047")
+YOLO_REFERENCE_PARAMS = {"YOLO11n": 2.6, "YOLO11s": 9.4, "YOLO11m": 20.1}
 YOLO_METRICS = ["Precision", "Recall", "mAP@50", "mAP@50–95"]
 
 
@@ -339,16 +341,110 @@ def detection_example_figure():
 def yolo_standard_figure():
     # Published 80-class COCO model specifications at 640 px, independent of this project.
     # https://docs.ultralytics.com/models/yolo11/#performance-metrics
-    variants = ["YOLO11n", "YOLO11s", "YOLO11m"]
+    variants = list(YOLO_REFERENCE_PARAMS)
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.7), layout="constrained")
     fig.suptitle("Standard YOLO11 variants scale in size and compute", fontsize=23, weight="bold")
     colors = [SLIDE_COLORS[0], SLIDE_COLORS[1], SLIDE_COLORS[0]]
-    slide_bars(axes[0], variants, [2.6, 9.4, 20.1], colors, 26, "{:.1f}M")
+    slide_bars(axes[0], variants, list(YOLO_REFERENCE_PARAMS.values()), colors, 26, "{:.1f}M")
     slide_bars(axes[1], variants, [6.5, 21.6, 68.1], colors, 86, "{:.1f}B")
     axes[0].set_title("Parameters", fontsize=17, loc="left")
     axes[1].set_title("FLOPs per image", fontsize=17, loc="left")
     fig.supxlabel("Ultralytics standard COCO models at 640 px · reference specifications only", fontsize=14)
     save_figure(fig, "yolo_standard_architecture.png")
+
+
+def yolo_variant_analysis():
+    training = RESULTS / "yolo" / "training"
+    fitness = "metrics/mAP50-95(B)"
+    records = []
+    histories = []
+    for variant, reference_params in YOLO_REFERENCE_PARAMS.items():
+        folder = training / variant.lower()
+        config = yaml.safe_load((folder / "args.yaml").read_text())
+        info = json.loads((folder / "run_info.json").read_text())
+        history = pd.read_csv(folder / "results.csv")
+        history.columns = history.columns.str.strip()
+        for key in ("model", "data", "imgsz", "batch", "epochs", "patience", "seed"):
+            if config[key] != info[key]:
+                raise ValueError(f"{variant}: args.yaml and run_info.json disagree on {key}")
+        if config["split"] != "val" or list(history["epoch"]) != list(range(1, len(history) + 1)):
+            raise ValueError(f"{variant}: expected a contiguous validation history")
+        # Ultralytics detection fitness is mAP@50–95. A rounded tie in the
+        # CSV does not establish a unique checkpoint, so retain all tied epochs.
+        peak = history.loc[history[fitness].eq(history[fitness].max())]
+        best = peak.iloc[-1]
+        final = history.iloc[-1]
+        record = {
+            "variant": variant,
+            "run_provenance": "subsequent recovery run" if variant == "YOLO11n" else "original logged run",
+            "run_timestamp": info["timestamp"], "run_commit": info["git_commit"],
+            "gpu": info["gpu"], "ultralytics": info["ultralytics"], "torch": info["torch"],
+            "standard_coco_parameters_m": reference_params,
+            "fine_tuned_parameters": None, "epochs_logged": len(history),
+            "elapsed_seconds": final["time"], "best_logged_epoch": int(best["epoch"]),
+            "peak_fitness_epochs": ",".join(peak["epoch"].astype(str)),
+            "val_precision_at_best": best["metrics/precision(B)"],
+            "val_recall_at_best": best["metrics/recall(B)"],
+            "val_map50_at_best": best["metrics/mAP50(B)"],
+            "val_map50_95_at_best": best[fitness],
+            "val_map50_peak": history["metrics/mAP50(B)"].max(),
+            "val_map50_95_final": final[fitness],
+            "observed_lr_pg0_max": history["lr/pg0"].max(),
+            "observed_lr_pg0_final": final["lr/pg0"],
+            "source": folder.relative_to(ROOT).as_posix(),
+        }
+        for key in ("model", "data", "split", "pretrained", "cls_remap", "imgsz", "batch", "epochs",
+                    "patience", "seed", "deterministic", "amp", "optimizer", "lr0", "lrf", "cos_lr",
+                    "warmup_epochs", "momentum", "weight_decay", "nbs", "hsv_h", "hsv_s", "hsv_v",
+                    "translate", "scale", "fliplr", "mosaic", "close_mosaic", "mixup", "cutmix",
+                    "copy_paste", "degrees", "shear", "perspective", "flipud"):
+            record[key] = config[key]
+        record["freeze"] = "null" if config["freeze"] is None else str(config["freeze"])
+        for loss in ("box", "cls", "dfl"):
+            for split in ("train", "val"):
+                column = f"{split}/{loss}_loss"
+                record[f"{split}_{loss}_loss_at_best"] = best[column]
+                record[f"{split}_{loss}_loss_final"] = final[column]
+        records.append(record)
+        histories.append(history)
+
+    summary = pd.DataFrame(records)
+    summary.to_csv(OUTPUT / "yolo_variant_comparison.csv", index=False, float_format="%.6f")
+    yolo_variant_figures(summary, histories)
+
+
+def yolo_variant_figures(summary, histories):
+    labels = ["YOLO11n (rerun)", "YOLO11s (selected)", "YOLO11m"]
+    colors = [SLIDE_COLORS[0], SLIDE_COLORS[1], SLIDE_COLORS[2]]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), layout="constrained")
+    fig.suptitle("YOLO11s leads validation mAP by a narrow margin", fontsize=23, weight="bold")
+    slide_bars(axes[0], labels, 100 * summary["val_map50_95_at_best"], colors, 76, "{:.2f}%")
+    slide_bars(axes[1], labels, summary["standard_coco_parameters_m"], colors, 26, "{:.1f}M")
+    axes[0].set_title("Mushroom validation · peak mAP@50–95", fontsize=16, loc="left")
+    axes[1].set_title("Published COCO model · parameter count", fontsize=16, loc="left")
+    fig.supxlabel("AP averages box overlap thresholds from 0.50 to 0.95. "
+                    "Parameter counts are for standard models.", fontsize=13)
+    save_figure(fig, "yolo_variant_comparison.png")
+
+    fig, (score_ax, *loss_axes) = plt.subplots(1, 4, figsize=(16, 5), layout="constrained",
+                                              gridspec_kw={"width_ratios": [1.5, 1, 1, 1]})
+    fig.suptitle("YOLO validation peaks and late-training box loss", fontsize=22, weight="bold")
+    for row, history, label, color, ax in zip(summary.itertuples(), histories, labels, colors, loss_axes, strict=True):
+        epoch = history["epoch"]
+        score_ax.plot(epoch, 100 * history["metrics/mAP50-95(B)"], color=color, label=label, linewidth=1.6)
+        score_ax.scatter(row.best_logged_epoch, 100 * row.val_map50_95_at_best, color=color, s=36, zorder=5)
+        ax.plot(epoch, history["train/box_loss"], color=color, linewidth=1.8, label="Train")
+        ax.plot(epoch, history["val/box_loss"], color=color, linestyle="--", linewidth=1.8, label="Validation")
+        ax.axvline(row.best_logged_epoch, color="#666666", linestyle=":", linewidth=1)
+        ax.set(title=label, xlabel="Epoch", xlim=(40, 100), ylim=(.5, 1.65))
+        ax.grid(axis="y", alpha=.2)
+    score_ax.set(title="Validation mAP@50–95", xlabel="Epoch", ylabel="Score (%)", ylim=(0, 68))
+    score_ax.legend(loc="lower right", frameon=False, fontsize=10)
+    score_ax.grid(axis="y", alpha=.2)
+    loss_axes[0].set_ylabel("Box regression loss")
+    loss_axes[-1].legend(loc="upper right", frameon=False, fontsize=10)
+    fig.supxlabel("Markers and vertical lines indicate each run’s peak validation mAP@50–95.", fontsize=13)
+    save_figure(fig, "yolo_learning_curves.png")
 
 
 if __name__ == "__main__":
@@ -362,3 +458,4 @@ if __name__ == "__main__":
     final_performance_figures()
     detection_example_figure()
     yolo_standard_figure()
+    yolo_variant_analysis()
