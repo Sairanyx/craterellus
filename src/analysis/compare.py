@@ -204,9 +204,35 @@ def yolo_analysis():
     pd.DataFrame([record]).to_csv(OUTPUT / "yolo_test_metrics.csv", index=False, float_format="%.6f")
 
 
+def comparison_table():
+    cnn = pd.read_csv(OUTPUT / "cnn_test_metrics.csv").set_index("unit").loc["photo"]
+    yolo = pd.read_csv(OUTPUT / "yolo_test_metrics.csv").iloc[0]
+    rows = [
+        ("Training", "Custom Keras CNN trained from scratch", "COCO-pretrained detector fine-tuned on one class"),
+        ("Prediction unit", "Photo presence", "Individual mushroom box"),
+        ("Test input", "Three window sizes, resized to 224 × 224", f"{yolo.input_size_px} px detector input"),
+        ("Aggregation", "Highest window score", "Confidence-ranked predictions with overlap suppression"),
+        ("Localization", "Window heatmap for visual guidance", "Coordinates and confidence for each returned box"),
+        ("Native test results",
+         f"{cnn.accuracy:.2%} accuracy; {cnn.balanced_accuracy:.2%} balanced accuracy; "
+         f"{cnn.precision:.2%} photo precision; {cnn.recall:.2%} photo recall",
+         f"{yolo.map50:.2%} mAP@50; {yolo.map50_95:.2%} mAP@50–95; "
+         f"{yolo.precision:.2%} box precision; {yolo.recall:.2%} box recall"),
+        ("Decision settings",
+         f"{cnn.threshold:.2f} on validation-selected photo scores",
+         f"{yolo.image_export_confidence:.2f} for the separate annotated image export"),
+        ("Demo settings", "0.99 for presence, denser sliding windows", "0.50 in Gradio, 0.70 for drone/webcam"),
+        ("Project use", "Screen photos for target presence", "Point to individual targets in photos and video"),
+    ]
+    pd.DataFrame(rows, columns=["dimension", "cnn", "yolo"]).to_csv(
+        OUTPUT / "model_comparison.csv", index=False
+    )
+
+
 if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     dataset_analysis()
     cnn_analysis()
     cnn_test_analysis()
     yolo_analysis()
+    comparison_table()
