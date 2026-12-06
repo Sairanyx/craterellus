@@ -52,6 +52,12 @@ YOLO11s, pretrained on everyday objects, was fine-tuned on our boxes at 960 px s
 
 ![YOLO boxes on test photos](docs/images/yolo_found.jpg)
 
+## On the drone
+
+A Ryze Tello streams its camera to the laptop, which runs YOLO on every frame and shows boxes from 70% confidence. It is flown with a PS5 controller.
+
+<p align="center"><img src="docs/images/drone_live.jpg" width="600" alt="Live view from the Tello with YOLO boxes on real mushrooms"></p>
+
 ## A fair test
 
 The split keeps photos from the same spot together, so near-identical shots never end up in both train and test.
