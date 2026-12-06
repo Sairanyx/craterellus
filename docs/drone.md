@@ -25,6 +25,8 @@ PS5 controller ──Bluetooth──► Laptop ──Wi-Fi──► Tello
 | Left stick | forward / back, left / right |
 | Right stick | up / down, turn |
 
+**Closing the window** lands the drone. YOLO shows boxes from 70%.
+
 **Before flying:** battery above 20%, enough space, and know where land button is, so O or worst case press Option button but drone might break.
 
 ## If it doesn't connect
