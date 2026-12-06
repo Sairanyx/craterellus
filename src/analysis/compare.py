@@ -1,5 +1,6 @@
 """Rebuild report tables and figures from tracked experimental artifacts."""
 
+import re
 from pathlib import Path
 
 import matplotlib
@@ -88,6 +89,102 @@ def dataset_analysis():
     save_figure(fig, "dataset_composition.png")
 
 
+CNN_CONFIG = [
+    ("Run 1", "whole photo", 224, 32, .001, "Four conv/pool blocks, flatten, dense head; unweighted"),
+    ("Run 2", "whole photo", 224, 32, .001, "Run 1 with class weights"),
+    ("Run 3", "whole photo", 448, 16, .001, "Larger flatten head; class weights"),
+    ("Run 3.1", "whole photo", 448, 16, .0001, "Run 3 with lower learning rate"),
+    ("Run 4", "whole photo", 448, 16, .0001, "Class weights, augmentation, dropout, L2, early stopping"),
+    ("Run 5", "crop", 224, 32, .0001, "Box-centered and background crops; run 4 regularization"),
+    ("Run 6", "crop", 224, 32, .0001, "Five conv blocks, BatchNorm, GAP, run 5 regularization, plateau LR schedule"),
+]
+
+
+def cnn_analysis():
+    cnn = RESULTS / "cnn"
+    tuning = pd.read_csv(cnn / "tuning_table.csv").set_index("run")
+    if len(tuning) != len(CNN_CONFIG):
+        raise ValueError("CNN configuration and tuning table have different run counts")
+
+    fig, axes = plt.subplots(7, 2, figsize=(10, 15), layout="constrained")
+    fig.suptitle("CNN learning curves by experiment", fontsize=16)
+    records = []
+    for index, (run, config) in enumerate(zip(tuning.index, CNN_CONFIG, strict=True)):
+        name, unit, resolution, batch, lr, techniques = config
+        history = pd.read_csv(cnn / run / "history.csv")
+        history["epoch"] += 1
+        metrics = tuning.loc[run]
+        if len(history) != metrics["epochs"]:
+            raise ValueError(f"Epoch count mismatch for {run}")
+        minimum = history.loc[history["val_loss"].idxmin()]
+        # The early runs saved the last epoch. Only runs 4–6 restored the best checkpoint.
+        selected = history.iloc[-1] if index < 4 else minimum
+        summary = (cnn / run / "summary.txt").read_text()
+        params = int(re.search(r"Total params: ([\d,]+)", summary)[1].replace(",", ""))
+        records.append({
+            "run": name, "run_directory": run, "unit": unit, "resolution_px": resolution,
+            "batch_size": batch, "initial_adam_lr": lr, "techniques": techniques,
+            "main_change": metrics["what_changed"], "parameters": params, "epochs": len(history),
+            "selected_epoch": int(selected["epoch"]), "minimum_val_loss_epoch": int(minimum["epoch"]),
+            "selection": "final epoch" if index < 4 else "minimum validation loss",
+            "reported_train_accuracy": metrics["train_acc"], "reported_val_accuracy": metrics["val_acc"],
+            "reported_accuracy_gap": metrics["train_acc"] - metrics["val_acc"],
+            "selected_epoch_train_loss": selected["loss"], "selected_epoch_val_loss": selected["val_loss"],
+            "val_balanced_accuracy": metrics["val_bal_acc"], "val_roc_auc": metrics["val_auc"],
+        })
+        for ax, metric in zip(axes[index], ["accuracy", "loss"], strict=True):
+            ax.plot(history["epoch"], history[metric], color=COLORS[0], label="Train")
+            ax.plot(history["epoch"], history[f"val_{metric}"], color=COLORS[1], label="Validation")
+            ax.axvline(selected["epoch"], color="#555555", linestyle="--", label="Selected epoch")
+            ax.set(title=f"{name} · {unit} · {metric}", xlabel="Epoch", xlim=(1, len(history)))
+            if metric == "accuracy":
+                ax.set_ylim(0, 1.03)
+            ax.grid(axis="y", alpha=.2)
+    axes[0, 0].legend(frameon=False, loc="lower right", ncol=3, fontsize=8)
+    save_figure(fig, "cnn_learning_curves.png")
+
+    summary = pd.DataFrame(records)
+    summary.to_csv(OUTPUT / "cnn_runs.csv", index=False, float_format="%.6f")
+    baseline = pd.read_csv(OUTPUT / "dataset_summary.csv").set_index("split").loc["val", "always_positive_accuracy"]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4), layout="constrained", sharey=True,
+                             gridspec_kw={"width_ratios": [5, 2]})
+    for ax, (unit, group) in zip(axes, summary.groupby("unit", sort=False), strict=True):
+        for metric, color, label in zip(
+            ["reported_val_accuracy", "val_balanced_accuracy", "val_roc_auc"], COLORS,
+            ["Accuracy", "Balanced accuracy", "ROC AUC"], strict=True
+        ):
+            ax.plot(group["run"], group[metric] * 100, marker="o", color=color, label=label)
+        ax.set(title=f"Validation on {unit}s", ylim=(0, 103))
+        ax.grid(axis="y", alpha=.2)
+    axes[0].axhline(baseline * 100, color="#555555", linestyle="--", label="Always-positive photo accuracy")
+    axes[0].set_ylabel("Metric value (%)")
+    axes[0].legend(frameon=False, fontsize=8, loc="lower left")
+    save_figure(fig, "cnn_validation_metrics.png")
+
+
+def cnn_test_analysis():
+    # These four counts per unit are transcribed from the saved confusion-matrix PNGs.
+    # Run 7 applies the run 6 checkpoint, so it has no separate training history.
+    records = []
+    for unit, threshold, tn, fp, fn, tp in [
+        ("photo", .99, 7, 0, 4, 46),
+        ("crop", .50, 469, 5, 30, 207),
+    ]:
+        recall = tp / (tp + fn)
+        specificity = tn / (tn + fp)
+        records.append({
+            "unit": unit, "threshold": threshold, "tn": tn, "fp": fp, "fn": fn, "tp": tp,
+            "accuracy": (tp + tn) / (tp + tn + fp + fn),
+            "balanced_accuracy": (recall + specificity) / 2,
+            "precision": tp / (tp + fp), "recall": recall, "specificity": specificity,
+            "f1": 2 * tp / (2 * tp + fp + fn),
+            "source": f"results/cnn/run7_final_test/confusion_matrix_{unit}s.png",
+        })
+    pd.DataFrame(records).to_csv(OUTPUT / "cnn_test_metrics.csv", index=False, float_format="%.6f")
+
+
 if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     dataset_analysis()
+    cnn_analysis()
+    cnn_test_analysis()
