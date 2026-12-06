@@ -26,8 +26,8 @@ from boxes import draw_boxes
 
 # Load YOLO if the model is there
 
-MODEL = Path("models/yolo/best.pt")                 # Sasha's model (the room model is on the drone_finetune branch)
-CONF = 0.7                          # stricter than the app (0.5) because indoor things look like mushrooms
+MODEL = Path("models/yolo/best.pt")                 # Sasha's YOLO11s
+CONF = 0.7                          # keeps the mushrooms (0.74 and 0.86) and drops look-alikes like the monitor (0.63)
 
 if MODEL.exists():
     model = YOLO(MODEL)
