@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-12-06T11:28:13",
+  "git_commit": "49670b7",
+  "model": "yolo11n.pt",
+  "imgsz": 960,
+  "epochs": 100,
+  "batch": -1,
+  "device": "0",
+  "gpu": "NVIDIA GeForce GTX 1650",
+  "patience": 30,
+  "seed": 0,
+  "data": "dataset/yolo/data.yaml",
+  "ultralytics": "8.4.190",
+  "torch": "2.14.1+cu130",
+  "best_weights": "/home/user/Work/DeepLearningProject/craterellus/runs/detect/runs/yolo/yolo11n/weights/best.pt"
+}
