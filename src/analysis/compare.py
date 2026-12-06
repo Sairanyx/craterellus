@@ -74,6 +74,13 @@ def dataset_analysis():
     table = pd.DataFrame(summary)
     table.to_csv(OUTPUT / "dataset_summary.csv", index=False, float_format="%.6f")
 
+    images.groupby(["split", "n_boxes"], dropna=False).size().rename("photos").reset_index().to_csv(
+        OUTPUT / "dataset_instance_counts.csv", index=False
+    )
+    images.dropna(subset=["patch"]).groupby(["split", "patch"]).agg(
+        photos=("filename", "size"), positive=("label", "sum"), boxes=("n_boxes", "sum")
+    ).reset_index().to_csv(OUTPUT / "dataset_patch_counts.csv", index=False)
+
     fig, axes = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
     counts = table.iloc[:3].set_index("split")
     columns = ["negative", "single_instance", "multiple_instances"]
