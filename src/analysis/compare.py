@@ -236,6 +236,82 @@ def comparison_table():
     )
 
 
+SLIDE_COLORS = ("#315a82", "#147d78", "#bc642e", "#173047")
+YOLO_METRICS = ["Precision", "Recall", "mAP@50", "mAP@50–95"]
+
+
+def slide_bars(ax, labels, values, colors, maximum, number_format):
+    bars = ax.barh(labels, values, color=colors, height=.54)
+    ax.bar_label(bars, labels=[number_format.format(v) for v in values], padding=8, fontsize=14)
+    ax.invert_yaxis()
+    ax.set_xlim(0, maximum)
+    ax.tick_params(axis="y", labelsize=14, length=0, pad=10)
+    ax.tick_params(axis="x", bottom=False, labelbottom=False)
+    ax.spines[["top", "right", "bottom", "left"]].set_visible(False)
+
+
+def cnn_architecture_figure():
+    runs = pd.read_csv(OUTPUT / "cnn_runs.csv")
+    photos = runs["unit"].eq("whole photo")
+    previous, final = runs.iloc[-2], runs.iloc[-1]
+    reduction = 100 * (1 - final.parameters / previous.parameters)
+    gain = 100 * (final.val_balanced_accuracy - previous.val_balanced_accuracy)
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.7), layout="constrained")
+    fig.suptitle("Run 6 improved crop validation with fewer parameters", fontsize=24, weight="bold")
+    names = runs["run"].str.replace("Run ", "", regex=False)
+    slide_bars(axes[0], names, runs["parameters"] / 1e6,
+               [SLIDE_COLORS[0] if photo else SLIDE_COLORS[1] for photo in photos], 14, "{:.2f}M")
+    axes[0].set_title(f"Model size · Run 5 to 6: −{reduction:.0f}%", loc="left", fontsize=17)
+    axes[0].set_ylabel("CNN run", fontsize=14)
+
+    ax = axes[1]
+    ax.axvspan(-.45, 4.5, color=SLIDE_COLORS[0], alpha=.08)
+    ax.axvspan(4.5, 6.45, color=SLIDE_COLORS[1], alpha=.12)
+    for indices in (runs.index[photos], runs.index[~photos]):
+        subset = runs.loc[indices]
+        ax.plot(indices, subset["val_balanced_accuracy"] * 100, "o-", color=SLIDE_COLORS[1],
+                linewidth=2.5, label="Balanced accuracy" if indices[0] == 0 else None)
+        ax.plot(indices, subset["val_roc_auc"] * 100, "s--", color=SLIDE_COLORS[2],
+                linewidth=2.5, label="ROC AUC" if indices[0] == 0 else None)
+    ax.set(ylim=(0, 105), xlim=(-.45, 6.45), xticks=runs.index, xticklabels=names,
+           ylabel="Validation score (%)", xlabel="CNN run")
+    ax.set_title(f"Validation · Run 5 to 6: +{gain:.1f} pts balanced accuracy", loc="left", fontsize=16)
+    ax.text(2, 9, "Whole photos", ha="center", color=SLIDE_COLORS[0], fontsize=14, weight="bold")
+    ax.text(5.5, 9, "Crops", ha="center", color=SLIDE_COLORS[1], fontsize=14, weight="bold")
+    ax.legend(loc="center right", frameon=False, fontsize=12)
+    ax.tick_params(labelsize=12)
+    save_figure(fig, "cnn_architecture_comparison.png")
+
+
+def final_performance_figures():
+    cnn = pd.read_csv(OUTPUT / "cnn_test_metrics.csv").set_index("unit").loc["photo"]
+    yolo = pd.read_csv(OUTPUT / "yolo_test_metrics.csv").iloc[0]
+    box_scores = 100 * yolo[["precision", "recall", "map50", "map50_95"]].astype(float)
+    fig, ax = plt.subplots(figsize=(11, 5), layout="constrained")
+    fig.suptitle("YOLO box scores on the held-out test set", fontsize=24, weight="bold")
+    slide_bars(ax, YOLO_METRICS, box_scores, [SLIDE_COLORS[1]] * 2 + [SLIDE_COLORS[0], SLIDE_COLORS[2]],
+               113, "{:.2f}%")
+    ax.text(0, -.09, f"{yolo.map_gap_percentage_points:.2f} percentage points lower when AP averages "
+            "IoU thresholds from 0.50 to 0.95.", transform=ax.transAxes, fontsize=14)
+    save_figure(fig, "yolo_detection_performance.png")
+
+    fig, (left, right) = plt.subplots(1, 2, figsize=(14, 5.5), layout="constrained")
+    fig.suptitle("The CNN flags photos. YOLO locates mushrooms.", fontsize=25, weight="bold")
+    slide_bars(left, ["Accuracy", "Balanced accuracy", "Photo precision", "Photo recall"],
+               100 * cnn[["accuracy", "balanced_accuracy", "precision", "recall"]].astype(float),
+               [SLIDE_COLORS[0]] * 4, 124, "{:.1f}%")
+    slide_bars(right, YOLO_METRICS, box_scores, [SLIDE_COLORS[1]] * 4, 124, "{:.1f}%")
+    left.set_title("CNN · one decision per photo", loc="left", fontsize=18, weight="bold")
+    right.set_title("YOLO · one prediction per box", loc="left", fontsize=18, weight="bold")
+    left.text(0, -.06, f"{cnn.tp} of {cnn.tp + cnn.fn} positive photos found\n"
+              f"{cnn.fp} false alarms across {cnn.tn + cnn.fp} negative photos",
+              transform=left.transAxes, fontsize=14)
+    right.text(0, -.06, "Box scores depend on matching individual targets.\n"
+               "Tighter overlap requirements lower AP.", transform=right.transAxes, fontsize=14)
+    save_figure(fig, "cnn_vs_yolo.png")
+
+
 if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     dataset_analysis()
@@ -243,3 +319,5 @@ if __name__ == "__main__":
     cnn_test_analysis()
     yolo_analysis()
     comparison_table()
+    cnn_architecture_figure()
+    final_performance_figures()
