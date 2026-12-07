@@ -1,6 +1,6 @@
 # CNN
 
-Custom CNNs from scratch: **is there a suppilovahvero mushroom in this photo?**
+Our own CNNs in Keras: **is there a suppilovahvero mushroom in this photo?**
 In total there are 6 CNNs. One change per run, judged on val. Test used once at the end for the best one, run6.
 
 ## Runs (val)
@@ -51,7 +51,7 @@ Pictures: `false_positives_crops.png` and `false_negatives_crops.png` in `result
 
 - Only 7 empty photos in val and test.
 - Leaves and sticks can score high, so the threshold is high.
-- About 1 s per photo, too slow for video (YOLO does video).
+- About 7 s per photo with the sliding window, too slow for video (YOLO does video).
 
 ## Models
 
