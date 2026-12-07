@@ -4,7 +4,7 @@
 
 ## 1. Objective and scope
 
-The project uses a custom CNN to screen photos for suppilovahvero (*Craterellus tubaeformis*) and a fine-tuned YOLO detector to locate individual mushrooms. This analysis uses the team's saved training histories, test results, annotations, and prediction examples to explain where each approach is useful and what the evidence supports. Eddie developed the CNN, Sasha trained and evaluated YOLO, Zoi contributed the verified annotations, and Benjamin handled preprocessing and storage. Eddie and Sasha shared responsibility for the split. [Team responsibilities](../docs/ARCHITECTURE.md)
+The project uses a custom CNN to screen photos for suppilovahvero (*Craterellus tubaeformis*) and a fine-tuned YOLO detector to locate individual mushrooms. This analysis uses the team's saved training histories, test results, annotations, and prediction examples to explain where each approach is useful and what the evidence supports. Eddie developed the CNN, Sasha trained and evaluated YOLO, Zoi contributed the verified annotations, and Benjamin handled preprocessing and storage. Eddie and Sasha shared responsibility for the split.
 
 To regenerate the derived CSVs and figures from the repository root with the existing environment, run:
 
@@ -99,7 +99,7 @@ The prevalence of small boxes and the examples of missed nearby mushrooms motiva
 
 ## 8. Practical deployment suitability
 
-The drone streams frames to a laptop, where YOLO can overlay coordinates for the operator. Missing all instances in a frame can remove guidance, and extra boxes can direct attention to clutter. Gradio uses 960 px YOLO at **0.50** for photos and video, while the webcam and drone use **0.70**. Raising the confidence cutoff removes weaker detections, including some true targets. There are no matching indoor measurements to quantify that trade-off. [Gradio implementation](../app/gradio/app.py) · [Box settings](../src/yolo/boxes.py) · [Drone code](../app/drone/fly.py) · [Webcam code](../app/drone/webcam.py)
+The drone streams frames to a laptop, where YOLO can overlay coordinates for the operator. Missing all instances in a frame can remove guidance, and extra boxes can direct attention to clutter. Gradio uses 960 px YOLO at **0.50** for photos and video, while the drone uses **0.70**. Raising the confidence cutoff removes weaker detections, including some true targets. There are no matching indoor measurements to quantify that trade-off. [Gradio implementation](../app/gradio/app.py) · [Box settings](../src/yolo/boxes.py) · [Drone code](../app/drone/fly.py)
 
 The CNN still-image demo uses a **0.99** presence threshold, adds a 250 px window to the tested scales, and moves by one-third of a window instead of one-half. That produces more classifier inputs. Its heatmap tint also uses a separate **0.95** display threshold. The CNN test notes give about one second per photo, while app notes give roughly four to six seconds. The repository has no comparable end-to-end timing on identical hardware and inputs, so these descriptions do not establish a speed ratio. [Demo heatmap](../src/cnn/heatmap.py) · [CNN timing notes](../docs/cnn.md#limitations) · [App timing notes](../docs/app.md#good-to-know)
 
