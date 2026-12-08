@@ -55,7 +55,7 @@ def main():
             if path.suffix.lower() not in (".heic", ".jpg"):
                 continue  # skips files that are not image files which is pretty much only .gitkeep :DD
             if (source, path.name) in done:
-                continue  # already converted
+                continue  # already converted so also skip.
 
             label = labels[f"{folder}/{path.name}"]
             image = Image.open(path)
@@ -67,11 +67,11 @@ def main():
             upright = ImageOps.exif_transpose(image)
             name = unique_name(f"{taken:%Y%m%d_%H%M%S}_{source}", ".jpg", used_names)
             label_folder = "mushroom" if label == "1" else "no_mushroom"
-            out = CLEAN / "photos" / label_folder / name
+            out = CLEAN / "photos" / label_folder / name 
             upright.save(out, quality=95, exif=upright.getexif(), icc_profile=image.info.get("icc_profile"))
 
             used_names.add(name)
-            catalog.append({
+            catalog.append({   # saves the images as catalog entries
                 "filename": name,
                 "path": f"photos/{label_folder}/{name}",
                 "original_name": path.name,
