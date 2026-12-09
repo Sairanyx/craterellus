@@ -8,7 +8,7 @@ Tabs:
   Photo    CNN heatmap, YOLO boxes or both side by side with the real labels next to the photo
   Video    a GoPro clip streamed with YOLO boxes next to the original
   Stream   opens the live Tello drone window (app/drone/fly.py)
-  Results  the CNN runs and the final test
+  Results  CNN and YOLO runs with their final tests and the model comparison
 """
 
 import os
@@ -43,6 +43,9 @@ CNN_RUNS = Path("results/cnn")                     # curves, confusion matrices 
 CNN_MODELS = Path("models/cnn")                    # one .keras file per run
 TEST_RESULTS = CNN_RUNS / "run7_final_test"
 YOLO_MODEL = Path("models/yolo/best.pt")
+YOLO_RUNS = Path("results/yolo/training")         # the n s and m runs
+YOLO_TEST = Path("results/yolo/test_eval")        # final test of YOLO11s
+ANALYSIS = Path("results/analysis")               # comparison graphs
 LOGO = Path("assets/name_mushroom.svg").read_text()
 TEST_PHOTOS = Path("dataset/yolo/images/test")
 LABELS = Path("dataset/labels")
@@ -244,6 +247,12 @@ def show_run(run_name):
     return str(folder / "curves.png"), str(folder / "confusion_matrix.png")
 
 
+def show_yolo_run(name):
+    """Training curves and validation confusion matrix of one YOLO model"""
+    folder = YOLO_RUNS / name
+    return str(folder / "results.png"), str(folder / "confusion_matrix.png")
+
+
 # Load the models once at start
 
 if YOLO_MODEL.exists():
@@ -300,30 +309,73 @@ with gr.Blocks(title="Craterellus") as app:
         launch.click(launch_drone, None, status)
 
     with gr.Tab("Results"):
-        gr.Dataframe(results_table(), label="All CNN runs", wrap=True)
-        pick_run = gr.Dropdown(cnn_models(), value=(cnn_models() or [None])[-1], label="Show run")
-        with gr.Row():
-            curves = gr.Image(label="Training curves", height=420, elem_classes="plot")
-            matrix = gr.Image(label="Confusion matrix (validation)", height=420, elem_classes="plot")
-        pick_run.change(show_run, pick_run, [curves, matrix])
-        app.load(show_run, pick_run, [curves, matrix])          # show the picked run as soon as the page opens
+        with gr.Tab("CNN"):
+            gr.Dataframe(results_table(), label="All CNN runs", wrap=True)
+            pick_run = gr.Dropdown(cnn_models(), value=(cnn_models() or [None])[-1], label="Show run")
+            with gr.Row():
+                curves = gr.Image(label="Training curves", height=420, elem_classes="plot")
+                matrix = gr.Image(label="Confusion matrix (validation)", height=420, elem_classes="plot")
+            pick_run.change(show_run, pick_run, [curves, matrix])
+            app.load(show_run, pick_run, [curves, matrix])          # show the picked run as soon as the page opens
 
-        gr.Markdown("### Final test: run 6 on unseen test data")
-        gr.Markdown(                                            # numbers from src/cnn/run7_final_test.py
-            "| | test crops | test photos |\n"
-            "|---|---|---|\n"
-            "| accuracy | 0.95 | 0.93 |\n"
-            "| balanced accuracy | 0.93 | 0.96 |\n"
-            "| precision | 0.98 | 1.00 |\n"
-            "| recall | 0.87 | 0.92 |\n"
-            "| F1 | 0.92 | 0.96 |\n"
-            "| ROC AUC | 0.99 | 0.99 |"
-        )
-        with gr.Row():
-            gr.Image(str(TEST_RESULTS / "confusion_matrix_crops.png"), label="Test crops",
-                     height=420, elem_classes="plot")
-            gr.Image(str(TEST_RESULTS / "confusion_matrix_photos.png"), label="Test photos (sliding window)",
-                     height=420, elem_classes="plot")
+            gr.Markdown("### Final test: run 6 on unseen test data")
+            gr.Markdown(                                            # numbers from src/cnn/run7_final_test.py
+                "| | test crops | test photos |\n"
+                "|---|---|---|\n"
+                "| accuracy | 0.95 | 0.93 |\n"
+                "| balanced accuracy | 0.93 | 0.96 |\n"
+                "| precision | 0.98 | 1.00 |\n"
+                "| recall | 0.87 | 0.92 |\n"
+                "| F1 | 0.92 | 0.96 |\n"
+                "| ROC AUC | 0.99 | 0.99 |"
+            )
+            with gr.Row():
+                gr.Image(str(TEST_RESULTS / "confusion_matrix_crops.png"), label="Test crops",
+                         height=420, elem_classes="plot")
+                gr.Image(str(TEST_RESULTS / "confusion_matrix_photos.png"), label="Test photos (sliding window)",
+                         height=420, elem_classes="plot")
+
+        with gr.Tab("YOLO"):
+            gr.Markdown(                                            # numbers from results/analysis/yolo_variant_comparison.csv
+                "### All YOLO models (validation, best epoch)\n"
+                "| model | epochs | minutes | precision | recall | mAP50 | mAP50-95 |\n"
+                "|---|---|---|---|---|---|---|\n"
+                "| yolo11n | 100 | 41 | 0.81 | 0.75 | 0.84 | 0.60 |\n"
+                "| **yolo11s (chosen)** | 100 | 96 | 0.83 | 0.79 | 0.84 | 0.60 |\n"
+                "| yolo11m | 100 | 257 | 0.86 | 0.72 | 0.85 | 0.60 |"
+            )
+            pick_yolo = gr.Dropdown(["yolo11n", "yolo11s", "yolo11m"], value="yolo11s", label="Show model")
+            with gr.Row():
+                yolo_curves = gr.Image(label="Training curves", height=420, elem_classes="plot")
+                yolo_matrix = gr.Image(label="Confusion matrix (validation)", height=420, elem_classes="plot")
+            pick_yolo.change(show_yolo_run, pick_yolo, [yolo_curves, yolo_matrix])
+            app.load(show_yolo_run, pick_yolo, [yolo_curves, yolo_matrix])
+
+            gr.Markdown("### Final test: YOLO11s on unseen test data")
+            gr.Markdown(                                            # numbers from results/yolo/test_eval/test_metrics.json
+                "| precision | recall | mAP50 | mAP50-95 |\n"
+                "|---|---|---|---|\n"
+                "| 0.74 | 0.65 | 0.72 | 0.49 |"
+            )
+            with gr.Row():
+                gr.Image(str(YOLO_TEST / "BoxPR_curve.png"), label="Precision and recall",
+                         height=420, elem_classes="plot")
+                gr.Image(str(YOLO_TEST / "confusion_matrix.png"), label="Confusion matrix (test)",
+                         height=420, elem_classes="plot")
+
+        with gr.Tab("Analysis"):
+            for name, caption in [
+                ("dataset_composition", "Photos per class and split"),
+                ("cnn_learning_curves", "CNN learning curves"),
+                ("cnn_validation_metrics", "CNN validation scores per run"),
+                ("cnn_architecture_comparison", "CNN models compared"),
+                ("yolo_variant_comparison", "YOLO n s and m compared"),
+                ("yolo_learning_curves", "YOLO learning curves"),
+                ("yolo_standard_architecture", "YOLO model sizes"),
+                ("yolo_detection_performance", "YOLO test scores"),
+                ("cnn_vs_yolo", "CNN and YOLO compared"),
+            ]:
+                gr.Image(str(ANALYSIS / f"{name}.png"), label=caption)     # one full graph per row
 
 
 # Theme: jade and brown like the logo
