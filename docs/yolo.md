@@ -29,8 +29,7 @@ The small model won. Curves per model: `results/yolo/training/`.
 
 ## In the demo
 
-- **App** (photo and video): boxes from 50%
-- **Drone:** boxes from 70%, which keeps the real mushrooms and drops look-alikes
+- **App and drone:** boxes from 50%, so it rather finds a look-alike now and then than misses a mushroom
 - About 0.07 s per photo, fast enough for live video
 
 ## Model
