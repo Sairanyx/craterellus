@@ -54,7 +54,7 @@ YOLO11s, pretrained on everyday objects, was fine-tuned on our boxes at 960 px s
 
 ## On the drone
 
-A Ryze Tello streams its camera to the laptop, which runs YOLO on every frame and shows boxes from 70% confidence. It is flown with a PS5 controller.
+A Ryze Tello streams its camera to the laptop, which runs YOLO on every frame and shows boxes from 50% confidence. It is flown with a PS5 controller.
 
 <p align="center"><img src="docs/images/drone_live.jpg" width="600" alt="Live view from the Tello with YOLO boxes on real mushrooms"></p>
 
