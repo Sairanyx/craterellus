@@ -26,7 +26,7 @@ from boxes import draw_boxes
 
 # Load YOLO if the model is there
 
-MODEL = Path("models/yolo/best.pt")                 # Sasha's YOLO11s
+MODEL = Path("models/yolo/best.pt")                 # the fine-tuned YOLO11s
 CONF = 0.5                          # same as the app so it finds more mushrooms even if a look-alike gets a box now and then
 
 if MODEL.exists():
