@@ -99,7 +99,7 @@ The prevalence of small boxes and the examples of missed nearby mushrooms motiva
 
 ## 8. Practical deployment suitability
 
-The drone streams frames to a laptop, where YOLO can overlay coordinates for the operator. Missing all instances in a frame can remove guidance, and extra boxes can direct attention to clutter. Gradio uses 960 px YOLO at **0.50** for photos and video, while the drone uses **0.70**. Raising the confidence cutoff removes weaker detections, including some true targets. There are no matching indoor measurements to quantify that trade-off. [Gradio implementation](../app/gradio/app.py) · [Box settings](../src/yolo/boxes.py) · [Drone code](../app/drone/fly.py)
+The drone streams frames to a laptop, where YOLO can overlay coordinates for the operator. Missing all instances in a frame can remove guidance, and extra boxes can direct attention to clutter. Gradio and the drone both use 960 px YOLO at **0.50** for photos, video and the live stream. A higher cutoff would remove weaker detections, including some true targets, so 0.50 favours finding mushrooms over avoiding the odd look-alike. There are no matching indoor measurements to quantify that trade-off. [Gradio implementation](../app/gradio/app.py) · [Box settings](../src/yolo/boxes.py) · [Drone code](../app/drone/fly.py)
 
 The CNN still-image demo uses a **0.99** presence threshold, adds a 250 px window to the tested scales, and moves by one-third of a window instead of one-half. That produces more classifier inputs. Its heatmap tint also uses a separate **0.95** display threshold. The CNN test notes give about one second per photo, while app notes give roughly four to six seconds. The repository has no comparable end-to-end timing on identical hardware and inputs, so these descriptions do not establish a speed ratio. [Demo heatmap](../src/cnn/heatmap.py) · [CNN timing notes](../docs/cnn.md#limitations) · [App timing notes](../docs/app.md#good-to-know)
 
@@ -145,3 +145,37 @@ The table samples each run at its highest logged **validation** mAP@50–95. Ult
 **Selection.** Small led on peak validation mAP@50–95 by **0.36 points** over the later nano run and **0.68 points** over medium. Small had the highest recall at the selected epochs, whereas medium had higher precision and mAP@50 at those same per-run checkpoints. Medium took about **2.67×** small's logged training time under its batch-1 setup. This supports small as a practical choice when stricter localization and recall are priorities. The margin is descriptive and the later nano result cannot establish what the team saw at the original selection. These durations measure whole training runs and do not estimate drone inference latency. [Evaluation entry point](../src/yolo/predict.py)
 
 **Same-photo CNN–YOLO comparison.** Request existing filename-keyed YOLO validation and test box exports, including explicit coverage of photos with zero detections, and CNN photo scores or decisions. A positive YOLO photo has at least one box above the selected threshold. Choose any new threshold on validation data, hold it fixed on test, and confirm the same 57 test filenames. Report the same six photo metrics and confusion counts. With both per-photo outputs, analyze paired disagreements and break them down by instance count. Saved YOLO coordinates also allow one-to-one matching for missed, duplicate, or imprecise boxes by relative size. A latency comparison is possible if existing logs cover the same hardware, inputs, and timing boundaries.
+
+## 11. Team, challenges and reflections
+
+### Division of tasks
+
+| Member | Main tasks |
+|---|---|
+| Benjamin | Photo collection, preprocessing pipeline (HEIC to JPG, naming, `catalog.csv`), video pipeline and R2 storage |
+| Zoi | Labelling of 399 photos (1,533 boxes) in CVAT, labelling guidelines and label checks and demo terrarium |
+| Eddie | Repository setup, photo collection, leakage-aware split with Sasha, custom CNN (runs 1 to 7 and the sliding window), Gradio app, Tello drone with PS5 control, README and docs |
+| Sasha | Leakage-aware split with Eddie, YOLO11 n, s and m training, model selection and test evaluation |
+| Claudia | Model comparison analysis, figures and this report |
+| Everyone | Presentation and live demo |
+
+### Active and passive participation
+
+All five members were active and contributed to the project. There were no passive members.
+
+### Challenges
+
+- **Tiny mushrooms.** A mushroom is about 13 × 11 px in a 224 px photo. CNN runs 1 to 4 stayed at guessing level so 50%. Training on crops around each mushroom fixed this.
+- **Unbalanced classes.** 349 mushroom photos against 48 empty ones made accuracy a bit misleading. We used balanced accuracy, class weights and two empty crops per mushroom crop.
+- **Near-duplicate photos.** Many photos show the same spot. Photos within 3 m form one patch and no patch is in two splits. One large patch still makes up much of validation and test.
+- **Hardware.** YOLO trained on a 4 GB GPU with batch size 4. TensorFlow and PyTorch could not share the GPU in one app, so the app runs Keras on the PyTorch backend.
+- **Drone demo.** The Tello Wi-Fi has no internet so the demo had to run offline. A YOLO fine-tuned on the demo room did not find real mushrooms so the drone uses the forest model at confidence 0.5.
+- **Working in parallel.** Five people worked on separate feature branches with pull requests into development and main and with shared data storage (R2 Cloudflare).
+
+### Teamwork reflections
+
+Clear roles, one shared split and pull requests kept our work consistent and everyone helped where it was needed. Both models use the same data and split which made the comparison fair. Next time we would collect more empty photos and look-alikes and photograph more than one forest so the environment changes a bit.
+
+### Data ethics
+
+All photos show only forest floor taken by the team in a public forest. No people or personal information appear in any photo or video.
