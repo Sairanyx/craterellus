@@ -3,6 +3,7 @@ name = "craterellus"
 version = "1.0.0"
 description = "Finds suppilovahvero mushrooms in forest photos and live drone video with a CNN and YOLO11"
 readme = "README.md"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
     "djitellopy>=2.5.0",

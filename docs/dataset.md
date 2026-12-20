@@ -35,3 +35,7 @@ HEIC photos become JPG at quality 95 at full resolution and are turned upright.
 ## Ethics
 
 Only forest floor. No people or personal information in any photo or video.
+
+## License
+
+Photos, videos and labels are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the Craterellus team and link to the repo.
