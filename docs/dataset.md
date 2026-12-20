@@ -22,8 +22,7 @@ How the boxes were drawn is in [labelling.md](labelling.md).
 | phone photos | 349 | 48 | 397 |
 | drone photos (indoor, not used) | 0 | 2 | 2 |
 
-The task suggests about 100 / 100 but we found far more mushrooms than empty spots worth photographing.
-So the data is unbalanced. We handled it with class weights, balanced accuracy as the main score
+We found far more mushrooms than empty spots worth photographing so the data is unbalanced. We handled it with class weights, balanced accuracy as the main score
 and crops with 2 empty crops per mushroom crop (see [cnn.md](cnn.md)).
 Counts per split are in [split.md](split.md).
 

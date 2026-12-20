@@ -18,8 +18,8 @@ Every run writes to runs/yolo/<name>/ (gitignored — dev runs are throwaway):
   - results.png, *.png   training curves and plots
   - run_info.json        exact settings + versions, for reproducibility
 
-Final test metrics + deliverables come from predict.py (writes to results/yolo/).
-The comparison table for the report is just the val/test rows of several runs.
+Final test metrics and plots come from predict.py (writes to results/yolo/).
+The comparison table is just the val/test rows of several runs.
 """
 
 import argparse
@@ -117,7 +117,7 @@ def main() -> None:
     run_dir = Path(results.save_dir)
     best = run_dir / "weights" / "best.pt"
 
-    # Reproducibility stamp — exactly the fields Milestone 3 asks us to state.
+    # Everything needed to repeat this run
     info = {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "git_commit": git_commit(),

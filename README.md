@@ -64,16 +64,27 @@ The split keeps photos from the same spot together, so near-identical shots neve
 
 ![Train, val and test photos on the map](docs/images/split_map.jpg)
 
-## Run it
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/), about 12 GB of free space and preferably an NVIDIA GPU. Tested on Linux.
 
 ```bash
 git clone https://github.com/Sairanyx/craterellus.git
 cd craterellus
-uv sync                                  # Python 3.12
-cp .env.example .env                     # R2 keys, then download the data (docs/storage.md)
+curl -LO https://github.com/Sairanyx/craterellus/releases/download/v1.0/craterellus_demo.zip
+unzip craterellus_demo.zip               # both models and 10 test photos
+uv sync                                  # Python 3.12 and the packages
+uv run app/gradio/app.py                 # open http://127.0.0.1:7870
+```
 
+Click **Shuffle test photo** or drop in your own. Your own videos work too and need `ffmpeg`.
+
+## Work on it
+
+Training, the test videos and the full photo set need the data from storage, see [storage.md](docs/storage.md).
+
+```bash
 uv run src/split/build_folders.py        # train / val / test folders
-uv run app/gradio/app.py                 # demo app at http://127.0.0.1:7870
 uv run app/drone/fly.py                  # the drone alone (laptop on the TELLO Wi-Fi)
 ```
 
@@ -87,6 +98,7 @@ uv run app/drone/fly.py                  # the drone alone (laptop on the TELLO 
 | [split.md](docs/split.md) | the leak-free split |
 | [cnn.md](docs/cnn.md) | CNN runs, test and errors |
 | [yolo.md](docs/yolo.md) | YOLO training and test |
+| [comparison.md](docs/comparison.md) | CNN and YOLO compared in depth |
 | [app.md](docs/app.md) | the Gradio demo |
 | [drone.md](docs/drone.md) | flying the Tello |
 
@@ -98,6 +110,5 @@ app/        gradio demo and drone
 dataset/    labels and split.csv in git, photos from R2
 models/     from R2
 results/    curves, tables, confusion matrices
-report/     report
 docs/       one doc per part
 ```
