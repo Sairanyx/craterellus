@@ -1,9 +1,9 @@
 """
-Evaluate a trained YOLO on the held-out TEST split and produce the report deliverables.
+Evaluate a trained YOLO on the held-out TEST split and save the metrics plots and predictions.
 
 Training/validation picked the model (yolo11s). This script reports the honest
-final numbers on the test split the model never saw, and saves the qualitative
-evidence the rubric asks for.
+final numbers on the test split the model never saw, and saves example
+predictions next to them.
 
 Run build_folders.py first (so dataset/yolo/ exists) and train.py (so a model exists).
 
@@ -12,10 +12,10 @@ Examples (run from the repo root):
     uv run src/yolo/predict.py --model runs/yolo/yolo11s/weights/best.pt
     uv run src/yolo/predict.py --split val                       # re-check the val numbers instead
 
-Writes to results/yolo/<name>/ (tracked in git — these are the deliverables):
+Writes to results/yolo/<name>/ (tracked in git):
   - test_metrics.json         precision / recall / mAP@50 / mAP@50-95 on the test split
   - confusion_matrix.png      (+ normalized), PR_curve.png, P/R/F1 curves
-  - predictions/              test images with predicted boxes drawn, for the report/demo
+  - predictions/              test images with predicted boxes drawn, for the docs and demo
 """
 
 import argparse

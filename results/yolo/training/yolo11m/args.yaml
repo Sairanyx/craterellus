@@ -111,4 +111,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: tracktrack.yaml
-save_dir: /home/user/Work/DeepLearningProject/craterellus/runs/detect/runs/yolo/yolo11m
+save_dir: runs/detect/runs/yolo/yolo11m

@@ -1,6 +1,6 @@
 # Craterellus model comparison
 
-**Claudia · Deep Learning final project**
+**By Claudia**
 
 ## 1. Objective and scope
 
@@ -146,7 +146,7 @@ The table samples each run at its highest logged **validation** mAP@50–95. Ult
 
 **Same-photo CNN–YOLO comparison.** Request existing filename-keyed YOLO validation and test box exports, including explicit coverage of photos with zero detections, and CNN photo scores or decisions. A positive YOLO photo has at least one box above the selected threshold. Choose any new threshold on validation data, hold it fixed on test, and confirm the same 57 test filenames. Report the same six photo metrics and confusion counts. With both per-photo outputs, analyze paired disagreements and break them down by instance count. Saved YOLO coordinates also allow one-to-one matching for missed, duplicate, or imprecise boxes by relative size. A latency comparison is possible if existing logs cover the same hardware, inputs, and timing boundaries.
 
-## 11. Team, challenges and reflections
+## 11. Team and challenges
 
 ### Division of tasks
 
@@ -156,12 +156,8 @@ The table samples each run at its highest logged **validation** mAP@50–95. Ult
 | Zoi | Labelling of 399 photos (1,533 boxes) in CVAT, labelling guidelines and label checks and demo terrarium |
 | Eddie | Repository setup, photo collection, leakage-aware split with Sasha, custom CNN (runs 1 to 7 and the sliding window), Gradio app, Tello drone with PS5 control, README and docs |
 | Sasha | Leakage-aware split with Eddie, YOLO11 n, s and m training, model selection and test evaluation |
-| Claudia | Model comparison analysis, figures and this report |
-| Everyone | Presentation and live demo |
-
-### Active and passive participation
-
-All five members were active and contributed to the project. There were no passive members.
+| Claudia | Model comparison analysis, figures and this comparison |
+| Everyone | Live demo |
 
 ### Challenges
 
@@ -171,10 +167,6 @@ All five members were active and contributed to the project. There were no passi
 - **Hardware.** YOLO trained on a 4 GB GPU with batch size 4. TensorFlow and PyTorch could not share the GPU in one app, so the app runs Keras on the PyTorch backend.
 - **Drone demo.** The Tello Wi-Fi has no internet so the demo had to run offline. A YOLO fine-tuned on the demo room did not find real mushrooms so the drone uses the forest model at confidence 0.5.
 - **Working in parallel.** Five people worked on separate feature branches with pull requests into development and main and with shared data storage (R2 Cloudflare).
-
-### Teamwork reflections
-
-Clear roles, one shared split and pull requests kept our work consistent and everyone helped where it was needed. Both models use the same data and split which made the comparison fair. Next time we would collect more empty photos and look-alikes and photograph more than one forest so the environment changes a bit.
 
 ### Data ethics
 

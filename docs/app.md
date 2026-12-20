@@ -2,7 +2,7 @@
 
 `uv run app/gradio/app.py` then open http://127.0.0.1:7870
 
-Needs `dataset/` and `models/` from R2. Works offline except for the font.
+Needs the demo ZIP from the [release](https://github.com/Sairanyx/craterellus/releases) (both models and 10 test photos). **Load test video** and CNN runs 1 to 5 also need the files from [storage.md](storage.md). Works offline except for the font.
 
 ## Tabs
 

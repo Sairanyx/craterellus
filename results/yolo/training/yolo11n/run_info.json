@@ -12,5 +12,5 @@
   "data": "dataset/yolo/data.yaml",
   "ultralytics": "8.4.190",
   "torch": "2.14.1+cu130",
-  "best_weights": "/home/user/Work/DeepLearningProject/craterellus/runs/detect/runs/yolo/yolo11n/weights/best.pt"
+  "best_weights": "runs/detect/runs/yolo/yolo11n/weights/best.pt"
 }
