@@ -113,6 +113,16 @@ results/    curves, tables, confusion matrices
 docs/       one doc per part
 ```
 
+## Team
+
+| | |
+|---|---|
+| Benjamin | photos, pipeline and storage |
+| Zoi | labelling |
+| Eddie | photos, split, CNN, app and drone |
+| Sasha | split and YOLO |
+| Claudia | model comparison and graphs |
+
 ## License
 
 - **Code and models:** [AGPL-3.0](LICENSE), the same license as the [Ultralytics](https://github.com/ultralytics/ultralytics) library we train and run YOLO with
