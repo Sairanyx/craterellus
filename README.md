@@ -72,16 +72,16 @@ You need [uv](https://docs.astral.sh/uv/), about 12 GB of free space and prefera
 git clone https://github.com/Sairanyx/craterellus.git
 cd craterellus
 curl -LO https://github.com/Sairanyx/craterellus/releases/download/v1.0/craterellus_demo.zip
-unzip craterellus_demo.zip               # both models and 10 test photos
+unzip craterellus_demo.zip               # both models, 10 test photos and a video
 uv sync                                  # Python 3.12 and the packages
 uv run app/gradio/app.py                 # open http://127.0.0.1:7870
 ```
 
-Click **Shuffle test photo** or drop in your own. Your own videos work too and need `ffmpeg`.
+Click **Shuffle test photo** or **Load test video**, or use your own. Videos need `ffmpeg`.
 
 ## Work on it
 
-Training, the test videos and the full photo set need the data from storage, see [storage.md](docs/storage.md).
+Training and the full photo and video set need the data from storage, see [storage.md](docs/storage.md).
 
 ```bash
 uv run src/split/build_folders.py        # train / val / test folders
