@@ -127,3 +127,7 @@ docs/       one doc per part
 
 - **Code and models:** [AGPL-3.0](LICENSE), the same license as the [Ultralytics](https://github.com/ultralytics/ultralytics) library we train and run YOLO with
 - **Photos, videos and labels:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), free to use if you credit the Craterellus team and link to this repo
+
+---
+
+Part of my portfolio. More projects and my studies: [journey-to-ai-robotics](https://github.com/Sairanyx/journey-to-ai-robotics)
